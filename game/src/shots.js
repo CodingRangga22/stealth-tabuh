@@ -17,6 +17,8 @@ export function coverScore(world) {
   if (curious.some((g) => g.bubble)) score += 3;
   if (!world.playerLit && !world.player.hidden) score += 2;
   if (world.rings.some((r) => r.kind === 'guardStep')) score += 1;
+  // The rule on the board: a strike's ripple crossing the room in the same frame.
+  if (world.lastStrike.some((hit) => hit && world.t - hit.t < 0.6)) score += 2;
   if (world.rings.some((r) => r.source === 'player' && r.kind !== 'hush')) score += 1;
   const p = world.player;
   if (p.x < 4 || p.y < 4 || p.x > world.level.w - 4 || p.y > world.level.h - 4) score -= 4;
@@ -135,5 +137,6 @@ export function stageShot(name, seed = 1, opts = {}) {
     });
     return { screen: 'select', world: null, save };
   }
+  if (name === 'howto') return { screen: 'howto', world: null, time: 3.1 + seed * 0.37 };
   return { screen: 'title', world: null, time: 2.2 + seed * 0.37 };
 }

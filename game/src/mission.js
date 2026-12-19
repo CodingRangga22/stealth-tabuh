@@ -1,5 +1,6 @@
 // One run of a level: steps the gamelan, courier, tools and guards each frame; decides caught or escaped; earns stars.
-import { createEnsemble, strikesCrossed } from './gamelan-beat.js';
+import { createEnsemble, strikesCrossed, setTempo, TEMPOS } from './gamelan-beat.js';
+import { stepWord } from './guard-kinds.js';
 import { stepRings, emitRing } from './noise.js';
 import { canSee } from './vision-cone.js';
 import { ALERT, senseSight, hearRing, updateAlert, behave } from './guard-alertness.js';
@@ -27,6 +28,7 @@ export function createMission(levelDefs, index) {
     guards: def.guards.map((g, i) => createGuard(g, i)),
     ensembles: level.tempos.map((tempo, i) => createEnsemble(tempo, level.zoneNames[i])),
     rings: [],
+    lastStrike: [],
     pendingRings: [],
     pebbles: [],
     events: [],
@@ -60,7 +62,10 @@ export function stepMission(world, input, dt = STEP) {
   world.t += dt;
   world.frame += 1;
   world.ensembles.forEach((ens, zone) => {
-    for (const strike of strikesCrossed(ens, tPrev, world.t)) world.events.push({ type: 'strike', kind: strike.kind, zone });
+    for (const strike of strikesCrossed(ens, tPrev, world.t)) {
+      world.events.push({ type: 'strike', kind: strike.kind, zone });
+      world.lastStrike[zone] = { t: world.t, kind: strike.kind };
+    }
   });
 
   if (input.interact) interact(world);
@@ -90,10 +95,13 @@ export function stepMission(world, input, dt = STEP) {
   for (const guard of world.guards) {
     updateAlert(world, guard, dt);
     behave(world, guard, dt);
-    const stride = 0.8;
+    if (guard.cue) leadTempo(world, guard);
+    const stride = guard.kind === 'dog' ? 0.6 : 0.8;
     if (guard.stepAcc >= stride) {
       guard.stepAcc -= stride;
-      emitRing(world, guard.x, guard.y, 'guardStep', `guard${guard.id}`);
+      emitRing(world, guard.x, guard.y, 'guardStep', `guard${guard.id}`).word = stepWord(guard);
+      const near = 1 - Math.hypot(guard.x - p.x, guard.y - p.y) / 9;
+      if (near > 0) world.events.push({ type: 'guardStep', near, dog: guard.kind === 'dog' });
     }
   }
   stepRings(world, dt);
@@ -128,6 +136,18 @@ export function stepMission(world, input, dt = STEP) {
   }
   if (world.frame % 12 === 1) refreshForecast(world);
   return world.events;
+}
+
+/** The drummer reached a tempo waypoint: the gamelan he stands in follows his kendang to a new speed. */
+function leadTempo(world, guard) {
+  const zone = zoneAt(world.level, guard.x, guard.y);
+  const ens = world.ensembles[zone];
+  if (setTempo(ens, world.t, guard.cue)) {
+    world.events.push({ type: 'tempo', zone, tempo: guard.cue, guard: guard.id });
+    guard.bubble = { text: `Kendang! ${TEMPOS[guard.cue].name}!`, t: 2.4 };
+    logLine(world, `${guard.name} drums the ${ens.name} to ${TEMPOS[guard.cue].name} ${TEMPOS[guard.cue].bpm} BPM`);
+  }
+  guard.cue = null;
 }
 
 /** Re-forecast where each guard on rounds will look over the next seconds. */

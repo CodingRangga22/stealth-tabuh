@@ -80,7 +80,8 @@ export function hearRing(world, guard, ring) {
   const gain = ring.alertGain ?? 1;
   guard.meter = Math.min(METER.alarm - 1, guard.meter + ring.alert * loud * gain);
   // A pebble is a lure: any guard who hears one goes to look, however faint the clatter was.
-  if (ring.kind === 'pebble') guard.meter = Math.max(guard.meter, METER.curious + 12);
+  // The dog follows every sound it catches the same way.
+  if (ring.kind === 'pebble' || kindOf(guard).followsNoise) guard.meter = Math.max(guard.meter, METER.curious + 12);
   guard.stimulusAgo = 0;
   setFocus(guard, ring.x, ring.y, 'noise');
   ring.heardBy.push(guard.id);
@@ -116,7 +117,7 @@ export function updateAlert(world, guard, dt) {
     else if (after === ALERT.SEARCHING) say(guard, LINES.lost);
     else if (after === ALERT.CURIOUS && before > after) say(guard, LINES.wind);
     else if (after === ALERT.CALM) say(guard, LINES.rounds);
-    if (after > before) world.events.push({ type: 'alert', guard: guard.id, level: after });
+    if (after > before) world.events.push({ type: 'alert', guard: guard.id, level: after, kind: guard.kind });
   }
   if (guard.bubble) {
     guard.bubble.t -= dt;
@@ -135,6 +136,10 @@ export function guardStatusLine(guard) {
   if (guard.alert === ALERT.CALM) {
     if (guard.mode === 'return') return 'returning to rounds';
     const wpNumber = guard.wp + 1;
+    for (let i = 0; i < guard.route.length; i += 1) {
+      const k = (guard.wp + i) % guard.route.length;
+      if (guard.route[k].tempo) return `drums ${guard.route[k].tempo.toUpperCase()} at waypoint ${k + 1}`;
+    }
     if (guard.waitLeft > 0) return `on rounds - waits ${guard.waitLeft.toFixed(1)}s`;
     return `on rounds - to waypoint ${wpNumber}`;
   }

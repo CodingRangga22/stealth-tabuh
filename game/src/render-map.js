@@ -1,6 +1,7 @@
 // Draws the palace plan: teak, stone and grass floors, carved walls, outlined cover, ponds, lamp pools in the dark.
 import { T, TILE_INFO, isCover } from './cover.js';
-import { tileAt } from './level-loader.js';
+import { tileAt, isSolid, zoneAt } from './level-loader.js';
+import { TEMPOS } from './gamelan-beat.js';
 import { activeLights } from './lighting.js';
 import { visibilityPolygon } from './vision-cone.js';
 
@@ -162,61 +163,104 @@ export function drawCoverPiece(ctx, code, x, y, seed = 0) {
   const cx = px + S / 2;
   const cy = py + S / 2;
   if (code === T.PILLAR) {
-    coverShadow(ctx, x, y, () => {
-      ctx.fillStyle = '#8a5530';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.strokeStyle = '#d2a04a';
-    ctx.lineWidth = 2;
+    // A round stone column: its long cast shadow on the floor, the shaft, a carved capital ring.
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.beginPath();
-    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#b4784a';
-    ctx.beginPath();
-    ctx.arc(cx - 2, cy - 2, 4, 0, Math.PI * 2);
+    ctx.ellipse(cx + 7, cy + 8, 13, 7, 0.75, 0, Math.PI * 2);
     ctx.fill();
+    const g = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 11);
+    g.addColorStop(0, '#e4dccb');
+    g.addColorStop(0.6, '#a59c8b');
+    g.addColorStop(1, '#5f584d');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b352d';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.stroke();
   } else if (code === T.SCREEN) {
-    coverShadow(ctx, x, y, () => {
-      ctx.fillStyle = '#26285e';
-      ctx.fillRect(px + 2, py + 4, S - 4, S - 8);
-    });
+    // A folding batik screen: three hinged panels in a zigzag, soga brown with a cream parang pattern.
+    const pts = screenZigzag(px, cy);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 4;
+    ctx.strokeStyle = '#3a1c10';
+    ctx.lineWidth = 9;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.stroke();
+    ctx.restore();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#8a3c1e';
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.stroke();
+    ctx.fillStyle = '#f3dfb0';
     for (let i = 0; i < 3; i += 1) {
-      ctx.fillStyle = i % 2 ? '#2f3478' : '#252a66';
-      ctx.fillRect(px + 2 + i * 8, py + 4, 8, S - 8);
+      const [ax, ay] = pts[i];
+      const [bx, by] = pts[i + 1];
+      for (let k = 1; k <= 3; k += 1) {
+        const t = k / 4;
+        ctx.beginPath();
+        ctx.arc(ax + (bx - ax) * t, ay + (by - ay) * t, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    ctx.strokeStyle = 'rgba(240,220,170,0.75)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 4; i += 1) {
+    ctx.fillStyle = '#e8b85a';
+    for (const [hx, hy] of pts) {
       ctx.beginPath();
-      ctx.moveTo(px + 3 + i * 7, py + 5);
-      ctx.lineTo(px + 9 + i * 7, py + S - 5);
-      ctx.stroke();
+      ctx.arc(hx, hy, 2, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = '#e9c77a';
-    for (let i = 0; i < 3; i += 1) ctx.fillRect(px + 5 + i * 8, py + 12, 2, 2);
-    ctx.strokeStyle = '#7a4a26';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(px + 2, py + 4, S - 4, S - 8);
   } else if (code === T.GAMELAN) {
     coverShadow(ctx, x, y, () => {
-      ctx.fillStyle = '#5c331a';
-      ctx.fillRect(px + 1, py + 5, S - 2, S - 10);
+      ctx.fillStyle = '#4a2814';
+      ctx.fillRect(px + 1, py + 3, S - 2, S - 6);
     });
-    ctx.strokeStyle = '#b8803c';
+    ctx.strokeStyle = '#c8903f';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(px + 1.5, py + 5.5, S - 3, S - 11);
-    for (let i = 0; i < 2; i += 1) {
-      const gx = px + 8 + i * 12;
-      ctx.fillStyle = '#c98f3c';
+    ctx.strokeRect(px + 1.5, py + 3.5, S - 3, S - 7);
+    if (seed === 'gong') {
+      // The gong on its frame: two carved posts, a crossbar, the bronze gong with its boss.
+      ctx.fillStyle = '#7a4a22';
+      ctx.fillRect(px + 2, py + 4, 3, S - 8);
+      ctx.fillRect(px + S - 5, py + 4, 3, S - 8);
+      ctx.fillRect(px + 2, py + 6, S - 4, 2.5);
+      const gg = ctx.createRadialGradient(cx - 2, cy - 1, 1, cx, cy + 1, 9);
+      gg.addColorStop(0, '#ffe39a');
+      gg.addColorStop(0.5, '#c98a2c');
+      gg.addColorStop(1, '#6a3d12');
+      ctx.fillStyle = gg;
       ctx.beginPath();
-      ctx.arc(gx, cy, 5, 0, Math.PI * 2);
+      ctx.arc(cx, cy + 1.5, 8.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#f2c46a';
+      ctx.fillStyle = '#ffeab0';
       ctx.beginPath();
-      ctx.arc(gx - 1, cy - 1, 2, 0, Math.PI * 2);
+      ctx.arc(cx, cy + 1.5, 2.8, 0, Math.PI * 2);
       ctx.fill();
+    } else {
+      // A bonang row: two lines of small bronze kettles on cords.
+      for (let r = 0; r < 2; r += 1) {
+        for (let i = 0; i < 3; i += 1) {
+          const kx = px + 6 + i * 8;
+          const ky = py + 10 + r * 9;
+          ctx.fillStyle = '#b97a2c';
+          ctx.beginPath();
+          ctx.arc(kx, ky, 3.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffd98a';
+          ctx.beginPath();
+          ctx.arc(kx - 0.6, ky - 0.6, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
   } else if (code === T.PLANTER) {
     coverShadow(ctx, x, y, () => {
@@ -283,6 +327,89 @@ export function drawCoverPiece(ctx, code, x, y, seed = 0) {
   }
 }
 
+/** The hinge points of a folding screen drawn across a tile. */
+function screenZigzag(px, cy) {
+  return [[px + 3, cy + 5], [px + 10, cy - 6], [px + 18, cy + 6], [px + 25, cy - 5]];
+}
+
+/** The first rack of a gamelan cluster (none to its left or above) holds the gong; the rest are bonang rows. */
+function gamelanVariant(level, x, y) {
+  return tileAt(level, x - 1, y) !== T.GAMELAN && tileAt(level, x, y - 1) !== T.GAMELAN ? 'gong' : 'bonang';
+}
+
+/** Every gong in the level with the gamelan (zone) it belongs to and the room it plays in. */
+export function gongsOf(level) {
+  if (level.gongs) return level.gongs;
+  level.gongs = [];
+  for (let y = 0; y < level.h; y += 1) {
+    for (let x = 0; x < level.w; x += 1) {
+      if (tileAt(level, x, y) !== T.GAMELAN || gamelanVariant(level, x, y) !== 'gong') continue;
+      const room = level.rooms.find((r) => x >= r.r[0] && y >= r.r[1] && x < r.r[0] + r.r[2] && y < r.r[1] + r.r[3]);
+      let run = 1;
+      const across = tileAt(level, x + 1, y) === T.GAMELAN;
+      while (tileAt(level, x + (across ? run : 0), y + (across ? 0 : run)) === T.GAMELAN) run += 1;
+      level.gongs.push({ x, y, zone: zoneAt(level, x, y), room, across, run });
+    }
+  }
+  return level.gongs;
+}
+
+/** THE RULE ON THE BOARD: each gamelan's strike sends a teal ripple across its room; the set shows its tempo. */
+export function drawGamelanPulse(ctx, world, time) {
+  const level = world.level;
+  const plated = new Set();
+  for (const gong of gongsOf(level)) {
+    const ens = world.ensembles[gong.zone];
+    if (!ens || !gong.room) continue;
+    const gx = (gong.x + 0.5) * S;
+    const gy = (gong.y + 0.5) * S;
+    const [rx, ry, rw, rh] = gong.room.r;
+    const hit = world.lastStrike[gong.zone];
+    const age = hit ? world.t - hit.t : 99;
+    if (age < 1.3) {
+      const k = age / 1.3;
+      const big = hit.kind === 'gong';
+      const maxR = Math.hypot(rw, rh) * S * (big ? 1 : 0.6);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx * S, ry * S, rw * S, rh * S);
+      ctx.clip();
+      for (const lag of big ? [0, 0.12] : [0]) {
+        const kk = Math.max(0, k - lag);
+        ctx.strokeStyle = `rgba(85,224,198,${(big ? 0.55 : 0.32) * (1 - kk)})`;
+        ctx.lineWidth = (big ? 14 : 8) * (1 - kk) + 2;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 10 + kk * maxR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const flash = ctx.createRadialGradient(gx, gy, 0, gx, gy, 34);
+      flash.addColorStop(0, `rgba(140,255,230,${0.7 * (1 - k)})`);
+      flash.addColorStop(1, 'rgba(85,224,198,0)');
+      ctx.fillStyle = flash;
+      ctx.fillRect(gx - 34, gy - 34, 68, 68);
+      ctx.restore();
+    }
+    // The tempo plate beside the set: where the gamelan is and how fast it plays now.
+    const mid = gong.across ? [(gong.x + gong.run / 2) * S, (gong.y + 0.5) * S] : [(gong.x + 0.5) * S, (gong.y + gong.run / 2) * S];
+    let lx = mid[0];
+    let ly = mid[1];
+    let align = 'center';
+    if (gong.across) ly += isSolid(level, gong.x, gong.y + 1) ? -24 : 26;
+    else {
+      // A rack standing along a wall: the plate goes on the row below it (or above), against that wall.
+      const below = !isSolid(level, gong.x, gong.y + gong.run);
+      ly = below ? (gong.y + gong.run) * S + 12 : gong.y * S - 12;
+      align = isSolid(level, gong.x + 1, gong.y) ? 'right' : 'left';
+      lx = align === 'right' ? (gong.x + 1) * S - 2 : gong.x * S + 2;
+    }
+    if (plated.has(gong.zone)) continue;
+    plated.add(gong.zone);
+    if (align === 'center') lx = Math.max(90, Math.min(level.w * S - 90, lx));
+    const tempo = TEMPOS[ens.tempo];
+    label(ctx, `\u266A ${tempo.name} ${ens.bpm} BPM`, lx, ly, 14, '#7ff0dc', align, '800');
+  }
+}
+
 function drawExit(ctx, x, y) {
   const px = x * S;
   const py = y * S;
@@ -320,7 +447,7 @@ export function buildMapLayer(level, makeCanvas) {
     for (let x = 0; x < level.w; x += 1) {
       const code = tileAt(level, x, y);
       if (code === T.EXIT) drawExit(ctx, x, y);
-      else if (isCover(code) || code === T.LAMP) drawCoverPiece(ctx, code, x, y, hash(x, y, 11) * 6);
+      else if (isCover(code) || code === T.LAMP) drawCoverPiece(ctx, code, x, y, code === T.GAMELAN ? gamelanVariant(level, x, y) : hash(x, y, 11) * 6);
     }
   }
   return canvas;
@@ -393,8 +520,22 @@ export function drawMapOverlay(ctx, world, time) {
     for (let x = 0; x < level.w; x += 1) {
       const code = tileAt(level, x, y);
       if (!isCover(code)) continue;
-      ctx.strokeStyle = code === T.SCREEN ? 'rgba(150,205,255,0.95)' : 'rgba(255,222,160,0.9)';
+      // Cover is drawn again above the darkness, so every piece reads at a glance, lit or not.
+      if (code === T.SCREEN) {
+        ctx.strokeStyle = 'rgba(255,214,150,0.95)';
+        ctx.lineWidth = 9;
+        ctx.globalAlpha = 0.35;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        screenZigzag(x * S, y * S + S / 2).forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+        ctx.stroke();
+      }
+      ctx.globalAlpha = code === T.SCREEN || code === T.GAMELAN ? 1 : 0.85;
+      drawCoverPiece(ctx, code, x, y, code === T.GAMELAN ? gamelanVariant(level, x, y) : hash(x, y, 11) * 6);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = code === T.PILLAR ? 'rgba(240,232,214,0.95)' : 'rgba(255,222,160,0.9)';
       ctx.lineWidth = 2;
+      if (code === T.SCREEN) continue;
       if (code === T.PILLAR || code === T.PLANTER) {
         ctx.beginPath();
         ctx.arc(x * S + S / 2, y * S + S / 2, code === T.PILLAR ? 10.5 : 11, 0, Math.PI * 2);
@@ -427,15 +568,7 @@ export function drawMapOverlay(ctx, world, time) {
   if (!world.player.hasKeris) {
     const kx = level.keris.x * S;
     const ky = level.keris.y * S;
-    const pulse = 0.6 + Math.sin(time * 4) * 0.25;
-    const g = ctx.createRadialGradient(kx, ky, 0, kx, ky, 18);
-    g.addColorStop(0, `rgba(255,230,140,${pulse})`);
-    g.addColorStop(1, 'rgba(255,200,80,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(kx, ky, 18, 0, Math.PI * 2);
-    ctx.fill();
-    drawKeris(ctx, kx, ky, 1);
+    drawKerisAltar(ctx, kx, ky, time);
   }
   const ex = level.exit.x * S;
   const ey = level.exit.y * S;
@@ -456,7 +589,7 @@ export function drawMapOverlay(ctx, world, time) {
   label(ctx, 'EXIT', lxx, ly, 15, '#fff0bf', 'center');
   for (const room of level.rooms) {
     const [rx, ry, rw] = room.r;
-    const at = room.label ?? [rx + rw / 2, ry + 0.62];
+    const at = room.label ?? roomLabelSpot(level, room);
     ctx.font = 'bold 13px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -469,8 +602,58 @@ export function drawMapOverlay(ctx, world, time) {
   ctx.restore();
 }
 
+/** A room's name sits on its top row, moved down a row at a time while cover, the keris or the EXIT would sit under it. */
+function roomLabelSpot(level, room) {
+  const [rx, ry, rw, rh] = room.r;
+  const half = (room.name.length * 11) / S / 2 + 0.5;
+  const cx = rx + rw / 2;
+  for (let row = ry; row < ry + Math.min(rh, 4); row += 1) {
+    let busy = false;
+    for (let x = Math.floor(cx - half); x <= Math.floor(cx + half); x += 1) {
+      if (isCover(tileAt(level, x, row)) || tileAt(level, x, row - 1) === T.GAMELAN) busy = true;
+    }
+    if (Math.abs(level.keris.y - 0.5 - row) < 1 && Math.abs(level.keris.x - cx) < half + 1) busy = true;
+    if (Math.abs(level.exit.ty - row) < 2 && Math.abs(level.exit.x - cx) < half + 2.5) busy = true;
+    if (!busy) return [cx, row + 0.62];
+  }
+  return [cx, ry + 0.62];
+}
+
 function spaced(text) {
   return text.split('').join('\u200A');
+}
+
+/** The stolen keris back on a small altar: a stepped stone dais, the glowing wavy blade and a gold glint. */
+export function drawKerisAltar(ctx, kx, ky, time) {
+  const pulse = 0.65 + Math.sin(time * 4) * 0.2;
+  const g = ctx.createRadialGradient(kx, ky, 0, kx, ky, 30);
+  g.addColorStop(0, `rgba(255,226,130,${pulse})`);
+  g.addColorStop(1, 'rgba(255,190,70,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(kx, ky, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#4a3a2c';
+  ctx.strokeStyle = '#e8b64c';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(kx - 12, ky - 7, 24, 15, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#6b5640';
+  ctx.fillRect(kx - 8, ky - 4, 16, 9);
+  drawKeris(ctx, kx + 1, ky + 1, 1.35);
+  const tw = 0.6 + 0.4 * Math.abs(Math.sin(time * 3));
+  const sx = kx + 7;
+  const sy = ky - 9;
+  ctx.fillStyle = `rgba(255,248,200,${tw})`;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const r = i % 2 ? 1.6 : 6 * tw;
+    const a = (i * Math.PI) / 4;
+    ctx.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+  }
+  ctx.fill();
 }
 
 /** A keris (wavy dagger) glyph, gold. */

@@ -3,7 +3,7 @@ import { createMission, stepMission, starsFor, spotWindow, STEP } from './missio
 import { LEVELS } from './levels.js';
 import { zoneAt, tileAt } from './level-loader.js';
 import { T } from './cover.js';
-import { VIEW, buildMapLayer, drawLighting, drawMapOverlay } from './render-map.js';
+import { VIEW, buildMapLayer, drawLighting, drawMapOverlay, drawGamelanPulse } from './render-map.js';
 import { drawRoutes, drawCones, drawRings, drawMarkers, drawGuards, drawPlayer, drawBubbles, drawSpotForecast } from './render-actors.js';
 import { drawTopBar, drawPanel, drawStrip } from './render-hud.js';
 import { drawTitle, drawSelect, drawHowTo, drawPause, drawResult } from './screens.js';
@@ -201,8 +201,8 @@ function update(dt) {
     for (const code of presses) {
       if (code === 'ArrowDown' || code === 'KeyS') game.focus = Math.min(LEVELS.length - 1, game.focus + 1);
       if (code === 'ArrowUp' || code === 'KeyW') game.focus = Math.max(0, game.focus - 1);
-      if (code === 'ArrowRight' || code === 'KeyD') game.focus = Math.min(LEVELS.length - 1, game.focus + 3);
-      if (code === 'ArrowLeft' || code === 'KeyA') game.focus = Math.max(0, game.focus - 3);
+      if (code === 'ArrowRight' || code === 'KeyD') game.focus = Math.min(LEVELS.length - 1, game.focus + 4);
+      if (code === 'ArrowLeft' || code === 'KeyA') game.focus = Math.max(0, game.focus - 4);
       if (code === 'Enter' || code === 'Space' || code === 'KeyE') act(`level:${game.focus}`);
       if (code === 'Escape' || code === 'Backspace') act('title');
     }
@@ -221,6 +221,7 @@ function drawPlay(time, hover) {
   ctx.clip();
   ctx.drawImage(game.mapLayer, 0, 0);
   drawLighting(ctx, w, game.darkCanvas, time);
+  drawGamelanPulse(ctx, w, time);
   drawRoutes(ctx, w);
   drawCones(ctx, w);
   drawMapOverlay(ctx, w, time);

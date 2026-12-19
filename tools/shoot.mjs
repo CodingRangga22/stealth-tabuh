@@ -1,5 +1,5 @@
 // Renders the game's own screenshot scenes in headless Chrome over the DevTools protocol (Node stdlib only).
-//   node tools/shoot.mjs shots                 -> screenshots/*.jpg from shots.json (1280x800 JPEG, <= 256 KiB)
+//   node tools/shoot.mjs shots                 -> screenshots/*.jpg from shots.json (1280x800 JPEG, <= 215 KB, for dossier headroom)
 //   node tools/shoot.mjs page "<query>" <out>  -> one ad-hoc frame of game/index.html<query> (PNG or JPEG by extension)
 //   node tools/shoot.mjs sheet <out.png>       -> judge-style contact sheet (cover 768x480 + small row)
 //   node tools/shoot.mjs small <out.png>       -> every screenshot at 300 px wide, stacked
@@ -107,7 +107,7 @@ async function main() {
       for (const f of readdirSync(join(root, 'screenshots'))) if (!shots.some((s) => s.name === f)) console.log(`  (stale file in screenshots/: ${f})`);
       for (const s of shots) {
         const t0 = Date.now();
-        const { bytes, quality } = await capture(page, `${base}/game/index.html${s.query}`, 1280, 800, 'jpeg', 88, 262144);
+        const { bytes, quality } = await capture(page, `${base}/game/index.html${s.query}`, 1280, 800, 'jpeg', 88, 215000);
         writeFileSync(join(root, 'screenshots', s.name), bytes);
         console.log(`${s.name}: ${bytes.length} bytes, q${quality}, ${Date.now() - t0}ms`);
       }

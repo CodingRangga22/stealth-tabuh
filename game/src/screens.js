@@ -1,11 +1,14 @@
 // Menu screens: title with a live beat bar, level select with stars, How to Play in three pictures, pause, results.
 import { VIEW, PALETTE, label, drawCoverPiece } from './render-map.js';
 import { carvedPanel, drawBeatBar, RULE } from './render-hud.js';
-import { createEnsemble, isSilent } from './gamelan-beat.js';
+import { createEnsemble, isSilent, strikeWindowAt } from './gamelan-beat.js';
 import { LEVELS, WINGS, contentLine } from './levels.js';
 import { T } from './cover.js';
 import { loadLevel, tileAt } from './level-loader.js';
 import { totalStars } from './save.js';
+import { drawGuardFigure, drawCourierFigure } from './render-actors.js';
+import { GUARD_KINDS } from './guard-kinds.js';
+import { NOISE } from './noise.js';
 
 const titleEnsemble = createEnsemble('sedang', 'title gamelan');
 
@@ -61,13 +64,64 @@ function backdrop(ctx, time) {
   }
 }
 
+/** A gong on its carved frame; each strike of the title gamelan sends teal ripples out from it. */
+function titleGong(ctx, time, x, y) {
+  const win = strikeWindowAt(titleEnsemble, time);
+  if (win) {
+    const big = win.strike.kind === 'gong';
+    for (const lag of [0, 0.15]) {
+      const k = Math.max(0, win.since - lag) / 1.1;
+      if (k >= 1) continue;
+      ctx.strokeStyle = `rgba(85,224,198,${(big ? 0.6 : 0.35) * (1 - k)})`;
+      ctx.lineWidth = (big ? 10 : 6) * (1 - k) + 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 44 + k * (big ? 260 : 150), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#5a3418';
+  ctx.fillRect(x - 58, y - 66, 10, 120);
+  ctx.fillRect(x + 48, y - 66, 10, 120);
+  ctx.fillRect(x - 64, y - 70, 128, 12);
+  const g = ctx.createRadialGradient(x - 12, y - 10, 4, x, y, 44);
+  g.addColorStop(0, '#ffe7a6');
+  g.addColorStop(0.55, '#c88a2c');
+  g.addColorStop(1, '#5e3410');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, 42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = win ? '#d9fff6' : '#ffe9b0';
+  ctx.beginPath();
+  ctx.arc(x, y, 12, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /** Title: the name, the rule, a beat bar playing in real time, and the way in. */
 export function drawTitle(ctx, time, focus, progress) {
   backdrop(ctx, time);
   const pulse = isSilent(titleEnsemble, time) ? 1 : 0;
+  titleGong(ctx, time, 250, 140);
+  titleGong(ctx, time, 1030, 140);
+  // A little night below the menu: a watchman's lantern cone, and the courier just outside it in the dark.
+  const cone = ctx.createRadialGradient(420, 650, 6, 420, 650, 230);
+  cone.addColorStop(0, 'rgba(255,206,110,0.42)');
+  cone.addColorStop(1, 'rgba(255,206,110,0.08)');
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(420, 650);
+  ctx.arc(420, 650, 230, -0.38, 0.38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,130,0.9)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  drawGuardFigure(ctx, 'watchman', 420, 650, 0, time, false);
+  drawCourierFigure(ctx, 720, 610, Math.PI * 0.8);
+  label(ctx, 'IN SHADOW - HIDDEN', 720, 578, 14, PALETTE.teal, 'center', '800');
   text(ctx, 'TABUH', 640, 150, 104, '#ffd27a', 'bold', 'center', 'Georgia, serif');
   text(ctx, 'a stealth game for the night gamelan', 640, 222, 20, '#f0d9a8', 'italic 600', 'center', 'Georgia, serif');
-  carvedPanel(ctx, 150, 252, 980, 120);
+  carvedPanel(ctx, 50, 252, 1180, 120);
   text(ctx, RULE, 640, 282, 19, '#ffe2a0', 'italic bold', 'center', 'Georgia, serif');
   drawBeatBar(ctx, titleEnsemble, time, 290, 312, 700, 36);
   text(ctx, pulse ? 'SILENT - MOVE NOW' : 'OFF-BEAT - EVERY GUARD HEARS YOU', 640, 360, 13, pulse ? PALETTE.teal : '#ff8a6a');
@@ -116,16 +170,17 @@ export function drawSelect(ctx, time, focus, save) {
   const total = LEVELS.length * 3;
   text(ctx, `stars: UNSEEN  ·  NO ALARM  ·  PAR TIME      ${totalStars(save)} of ${total} stars`, 640, 86, 15, '#f0d9a8', '600');
   const hits = [];
-  const cardW = 400;
+  const cardW = 404;
   const cardH = 108;
-  const gap = 30;
+  const gap = 16;
   const left = (VIEW.W - (WINGS.length * cardW + (WINGS.length - 1) * gap)) / 2;
   WINGS.forEach((wing, wi) => {
     const levels = LEVELS.map((l, i) => ({ l, i })).filter(({ l }) => l.wing === wi);
     const wx = left + wi * (cardW + gap);
-    text(ctx, `WING ${wi + 1} - ${wing.name}`, wx + cardW / 2, 128, 16, '#ffd98a');
+    text(ctx, `WING ${wi + 1} - ${wing.name}`, wx + cardW / 2, 116, 16, '#ffd98a');
+    text(ctx, wing.note, wx + cardW / 2, 134, 13, '#bfa57a', 'italic 600');
     levels.forEach(({ l, i }, row) => {
-      const y = 150 + row * (cardH + 14);
+      const y = 148 + row * (cardH + 12);
       carvedPanel(ctx, wx, y, cardW, cardH);
       if (focus === i) {
         ctx.strokeStyle = PALETTE.teal;
@@ -138,11 +193,15 @@ export function drawSelect(ctx, time, focus, save) {
       ctx.drawImage(thumb, wx + 12, y + (cardH - th) / 2, tw, th);
       const tx = wx + tw + 24;
       const best = save.levels[l.id];
-      text(ctx, `${l.id}  ${l.name}`, tx, y + 22, 17, '#fff1cf', 'bold', 'left');
-      if (best) text(ctx, `best ${best.time.toFixed(1)}s`, wx + cardW - 14, y + 22, 13, '#c9a873', '600', 'right');
-      const kinds = [...new Set(l.guards.map((gd) => gd.kind))].join(' + ');
-      text(ctx, `${l.guards.length} guards (${kinds}) · ${l.tempo}`, tx, y + 44, 13, '#d9c8a6', '600', 'left');
-      text(ctx, `par ${l.par}s · ${l.pebbles} pebbles`, tx, y + 63, 13, '#bfa57a', '600', 'left');
+      text(ctx, `${l.id}  ${l.name}`, tx, y + 20, 16, '#fff1cf', 'bold', 'left');
+      // The guards as their figures, one per kind, then the tempos this night plays.
+      text(ctx, `${l.guards.length} guards`, tx, y + 44, 13, '#d9c8a6', '600', 'left');
+      const kinds = [...new Set(l.guards.map((gd) => gd.kind))];
+      kinds.forEach((k, n) => drawGuardFigure(ctx, k, tx + 76 + n * 24, y + 44, -Math.PI / 2, 0, false, 0.62));
+      const tempos = [l.tempo, ...(l.zones ?? []).map((z) => z.tempo)];
+      const drums = l.guards.some((gd) => gd.kind === 'drummer');
+      text(ctx, `${tempos.join(' + ')}${drums ? ' (drummed)' : ''}`, tx + 76 + kinds.length * 24, y + 44, 13, PALETTE.teal, '600', 'left');
+      text(ctx, `par ${l.par}s · ${l.pebbles} pebbles${best ? ` · best ${best.time.toFixed(1)}s` : ''}`, tx, y + 66, 13, '#bfa57a', '600', 'left');
       ['UNSEEN', 'NO ALARM', 'PAR'].forEach((n, k) => {
         const got = best?.stars?.[k];
         const sx = tx + [0, 84, 190][k];
@@ -153,9 +212,9 @@ export function drawSelect(ctx, time, focus, save) {
       hits.push({ x: wx, y, w: cardW, h: cardH, action: `level:${i}` });
     });
   });
-  carvedPanel(ctx, 320, 580, 640, 44);
-  text(ctx, contentLine(), 640, 602, 15, "#f0d9a8", "bold");
-  hits.push(button(ctx, 540, 680, 200, 46, 'BACK', focus === -1, 'title'));
+  carvedPanel(ctx, 250, 636, 780, 44);
+  text(ctx, contentLine(), 640, 658, 15, '#f0d9a8', 'bold');
+  hits.push(button(ctx, 540, 704, 200, 46, 'BACK', focus === -1, 'title'));
   return hits;
 }
 
@@ -189,28 +248,22 @@ export function drawHowTo(ctx, time, focus) {
   text(ctx, 'HOW TO PLAY', 640, 46, 34, '#ffd27a', 'bold', 'center', 'Georgia, serif');
   text(ctx, RULE, 640, 84, 16, '#ffe2a0', 'italic bold', 'center', 'Georgia, serif');
   const w = 380;
-  const h = 470;
-  picture(ctx, 30, 120, w, h, '1  MOVE ON THE GONG', ['Teal on the beat bar = silent.', 'Walk or run while it passes the NOW line.', 'Space: wait for the next gong.'], (x, y, pw) => {
+  const h = 420;
+  picture(ctx, 30, 110, w, h, '1  MOVE ON THE GONG', ['Teal on the beat bar = silent.', 'Walk or run while it passes the NOW line.', 'Space: wait for the next gong.'], (x, y, pw) => {
     drawBeatBar(ctx, titleEnsemble, time, x + 16, y + 60, pw - 32, 34, { future: 5 });
     text(ctx, 'NOW', x + 16 + (pw - 32) * 0.19, y + 44, 13, '#ffffff');
     const silent = isSilent(titleEnsemble, time);
-    ctx.fillStyle = '#18223a';
-    ctx.strokeStyle = PALETTE.teal;
-    ctx.lineWidth = 2.5;
     const px = x + 60 + ((time * 40) % (pw - 120));
-    ctx.beginPath();
-    ctx.arc(px, y + 220, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawCourierFigure(ctx, px, y + 220, 0);
     ctx.setLineDash([3, 4]);
     ctx.strokeStyle = silent ? 'rgba(85,224,198,0.8)' : 'rgba(255,90,60,0.9)';
     ctx.beginPath();
     ctx.arc(px, y + 220, silent ? 20 : 60, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    text(ctx, silent ? 'SILENT STEP' : 'HEARD STEP', px, y + 300, 15, silent ? PALETTE.teal : '#ff8a6a');
+    label(ctx, silent ? 'SILENT ON THE GONG' : `YOUR STEP - HEARD ${NOISE.walk.radius} tiles`, x + pw / 2, y + 296, 15, silent ? PALETTE.teal : '#ff8a6a');
   });
-  picture(ctx, 450, 120, w, h, '2  BETWEEN BEATS, THEY HEAR', ['An off-beat step makes a ring.', 'A guard inside it turns CURIOUS ? and comes.', 'Walls muffle; running carries twice as far.'], (x, y, pw) => {
+  picture(ctx, 450, 110, w, h, '2  BETWEEN BEATS, THEY HEAR', ['An off-beat step makes a ring.', 'A guard inside it turns CURIOUS ? and comes.', 'Walls muffle; running carries twice as far.'], (x, y, pw) => {
     ctx.fillStyle = '#3a2414';
     ctx.fillRect(x + pw / 2 - 8, y + 40, 16, 240);
     ctx.strokeStyle = 'rgba(255,90,60,0.9)';
@@ -219,27 +272,17 @@ export function drawHowTo(ctx, time, focus) {
     ctx.beginPath();
     ctx.arc(x + 90, y + 170, r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#18223a';
-    ctx.strokeStyle = PALETTE.teal;
-    ctx.beginPath();
-    ctx.arc(x + 90, y + 170, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#efe2c4';
-    ctx.strokeStyle = '#fff6dc';
-    ctx.beginPath();
-    ctx.arc(x + pw - 90, y + 170, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawCourierFigure(ctx, x + 90, y + 170, 0);
+    drawGuardFigure(ctx, 'watchman', x + pw - 90, y + 170, Math.PI, time);
     ctx.fillStyle = '#ffb340';
     ctx.beginPath();
     ctx.arc(x + pw - 74, y + 150, 10, 0, Math.PI * 2);
     ctx.fill();
     text(ctx, '?', x + pw - 74, y + 151, 15, '#1a0d05');
     label(ctx, 'Who walks off-beat?', x + pw - 110, y + 110, 14, '#f7ecd2');
-    label(ctx, 'tap', x + 90, y + 100, 14, '#ff8a6a');
+    label(ctx, `YOUR STEP - HEARD ${NOISE.walk.radius} tiles`, x + 92, y + 262, 13, '#ff8a6a');
   });
-  picture(ctx, 870, 120, w, h, '3  STAY OUT OF THE LIGHT', ['Gold cones are eyes; cover cuts them.', 'In shadow they see you only up close.', 'Take the keris, reach the lit EXIT unseen.'], (x, y, pw) => {
+  picture(ctx, 870, 110, w, h, '3  STAY OUT OF THE LIGHT', ['Gold cones are eyes; cover cuts them.', 'In shadow they see you only up close.', 'Take the keris, reach the lit EXIT unseen.'], (x, y, pw) => {
     const gx = x + 60;
     const gy = y + 160;
     const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 240);
@@ -262,23 +305,21 @@ export function drawHowTo(ctx, time, focus) {
     ctx.translate(x + 175 - 3.5 * 28 + 28, y + 191 - 28);
     drawCoverPiece(ctx, T.PILLAR, 3, 1, 0);
     ctx.restore();
-    ctx.fillStyle = '#efe2c4';
-    ctx.strokeStyle = '#fff6dc';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(gx, gy, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#18223a';
-    ctx.strokeStyle = PALETTE.teal;
-    ctx.beginPath();
-    ctx.arc(x + 230, y + 200, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawGuardFigure(ctx, 'captain', gx, gy, -0.2, time);
+    drawCourierFigure(ctx, x + 230, y + 200, Math.PI);
     label(ctx, 'IN SHADOW - HIDDEN', x + 230, y + 232, 13, PALETTE.teal);
     label(ctx, 'cover cuts the cone', x + 175, y + 270, 13, '#ffd98a');
   });
-  return [button(ctx, 540, 640, 200, 50, 'BACK', true, 'title')];
+  // The four guard kinds, drawn as they appear on the board, each with what makes it different.
+  carvedPanel(ctx, 30, 544, 1220, 84, 'THE FOUR GUARDS');
+  const notes = { watchman: 'walks loops, sees 6 tiles', captain: 'narrow cone, sees far', drummer: 'beats the kendang: tempo changes', dog: 'short sight, sharp ears, follows noise' };
+  Object.values(GUARD_KINDS).forEach((k, i) => {
+    const kx = 70 + i * 305;
+    drawGuardFigure(ctx, k.key, kx, 590, -Math.PI / 2, time);
+    text(ctx, k.label, kx + 30, 578, 15, '#ffe2a0', 'bold', 'left');
+    text(ctx, notes[k.key], kx + 30, 600, 13, '#e9dcc0', '600', 'left');
+  });
+  return [button(ctx, 540, 650, 200, 50, 'BACK', true, 'title')];
 }
 
 /** A dim veil with a carved card (pause, caught, escaped). */

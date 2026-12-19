@@ -125,6 +125,24 @@ export function createAudio() {
       tone(110, t, 0.9, 0.3, 'sawtooth');
       tone(82, t + 0.15, 1.2, 0.25, 'sawtooth');
     },
+    kendang() {
+      // The drummer leads a new tempo: dhe-dhung-dhang on the kendang.
+      const t = ctx.currentTime;
+      [[110, 0], [82, 0.14], [147, 0.28]].forEach(([f, d]) => {
+        tone(f, t + d, 0.22, 0.28, 'sine', 0.002);
+        noise(t + d, 0.05, 0.18, 300, 1.2);
+      });
+    },
+    bark() {
+      const t = ctx.currentTime;
+      for (const d of [0, 0.22]) {
+        noise(t + d, 0.11, 0.4, 820, 3);
+        tone(330, t + d, 0.1, 0.06, 'sawtooth');
+      }
+    },
+    guardStep(near, dog) {
+      noise(ctx.currentTime, dog ? 0.04 : 0.05, 0.12 * near, dog ? 500 : 1700, dog ? 1.5 : 4);
+    },
     snuff() {
       noise(ctx.currentTime, 0.3, 0.15, 1200, 0.7);
     },
@@ -160,7 +178,9 @@ export function createAudio() {
           if (e.silent) voices.stepSilent();
           else voices.stepHeard(e.run);
         } else if (e.type === 'clatter') voices.clatter();
-        else if (e.type === 'alert') e.level >= 3 ? voices.alarm() : voices.curious();
+        else if (e.type === 'alert') e.level >= 3 ? voices.alarm() : e.kind === 'dog' ? voices.bark() : voices.curious();
+        else if (e.type === 'tempo') voices.kendang();
+        else if (e.type === 'guardStep') voices.guardStep(e.near, e.dog);
         else if (e.type === 'nearMiss') voices.nearMiss();
         else if (e.type === 'keris') voices.keris();
         else if (e.type === 'won') voices.won();

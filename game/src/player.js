@@ -1,7 +1,7 @@
 // The courier: walking and running with wall collision, click-to-move paths, and footsteps that obey the gamelan.
 import { isSolid } from './level-loader.js';
 import { emitRing, NOISE } from './noise.js';
-import { isSilent } from './gamelan-beat.js';
+import { strikeWindowAt } from './gamelan-beat.js';
 import { zoneAt } from './level-loader.js';
 import { findPath } from './pathfind.js';
 
@@ -55,12 +55,14 @@ function slide(world, dx, dy) {
 function footstep(world) {
   const p = world.player;
   const ens = world.ensembles[zoneAt(world.level, p.x, p.y)];
-  const silent = isSilent(ens, world.t);
+  const window = strikeWindowAt(ens, world.t);
+  const silent = window !== null;
   if (silent) {
-    emitRing(world, p.x, p.y, 'hush', 'player');
+    emitRing(world, p.x, p.y, 'hush', 'player').word = `SILENT ON THE ${window.strike.label.toUpperCase()}`;
     world.stats.silentSteps += 1;
   } else {
     const ring = emitRing(world, p.x, p.y, p.running ? 'run' : 'walk', 'player');
+    ring.word = `YOUR ${p.running ? 'RUN' : 'STEP'} - HEARD ${ring.radius} tiles`;
     world.stats.heardSteps += 1;
     world.pendingRings.push(ring);
   }

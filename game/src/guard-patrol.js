@@ -8,7 +8,7 @@ const DEG = Math.PI / 180;
 /** A guard as the level places it, standing at its first waypoint and facing the second. */
 export function createGuard(def, index) {
   const kind = kindOf(def);
-  const route = def.route.map(([x, y, wait = 0, look]) => ({ x: x + 0.5, y: y + 0.5, wait, look: look === undefined ? null : look * DEG }));
+  const route = def.route.map(([x, y, wait = 0, look, tempo]) => ({ x: x + 0.5, y: y + 0.5, wait, look: look === undefined || look === null ? null : look * DEG, tempo: tempo ?? null }));
   const first = route[0];
   const next = route[1 % route.length];
   return {
@@ -85,6 +85,8 @@ export function stepPatrol(guard, dt) {
   if (moveToward(guard, target.x, target.y, kind.walk, dt)) {
     guard.wp = (guard.wp + 1) % guard.route.length;
     guard.waitLeft = target.wait;
+    // A drummer's tempo waypoint: the mission hears the kendang and changes the gamelan's speed.
+    if (target.tempo) guard.cue = target.tempo;
   }
 }
 

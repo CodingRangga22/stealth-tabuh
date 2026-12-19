@@ -56,23 +56,54 @@ export function inCone(eye, px, py, extraRange = 0, extraAngle = 0) {
   return { dist, off, inside };
 }
 
-/** Can this eye (x, y, dir, fov, range) see the point, walls and cover considered? */
+/** Half-width, in rays, of the narrowest wedge a cone keeps (2 = 5 rays, about 7 degrees). */
+const MIN_WEDGE = 2;
+const RAYS_PER_RADIAN = 40;
+const coneCache = new WeakMap();
+
+/**
+ * The cone as ray lengths across its fov, cut by walls and cover, then "opened" (min then max over a window of
+ * rays) so no sliver narrower than the minimum wedge survives. The guard sees exactly the wedge that is drawn.
+ */
+export function coneRays(level, eye) {
+  const hit = coneCache.get(eye);
+  if (hit && hit.level === level && hit.x === eye.x && hit.y === eye.y && hit.dir === eye.dir && hit.fov === eye.fov && hit.range === eye.range) return hit;
+  const rays = Math.max(8, Math.ceil(eye.fov * RAYS_PER_RADIAN));
+  const raw = [];
+  for (let i = 0; i <= rays; i += 1) raw.push(castRay(level, eye.x, eye.y, eye.dir - eye.fov / 2 + (eye.fov * i) / rays, eye.range));
+  const at = (arr, i) => arr[Math.max(0, Math.min(rays, i))];
+  const sweep = (arr, pick, start) => arr.map((_, i) => {
+    let v = start;
+    for (let j = i - MIN_WEDGE; j <= i + MIN_WEDGE; j += 1) v = pick(v, at(arr, j));
+    return v;
+  });
+  const dist = sweep(sweep(raw, Math.min, Infinity), Math.max, 0);
+  const out = { level, x: eye.x, y: eye.y, dir: eye.dir, fov: eye.fov, range: eye.range, rays, dist };
+  coneCache.set(eye, out);
+  return out;
+}
+
+/** Can this eye (x, y, dir, fov, range) see the point, walls and cover considered? The rim test (extras) uses bare sight lines. */
 export function canSee(level, eye, px, py, extraRange = 0, extraAngle = 0) {
   const c = inCone(eye, px, py, extraRange, extraAngle);
   if (!c.inside) return null;
   if (!lineOfSight(level, eye.x, eye.y, px, py)) return null;
+  if (extraRange === 0 && extraAngle === 0) {
+    const cone = coneRays(level, eye);
+    const i = Math.round(((angleDiff(Math.atan2(py - eye.y, px - eye.x), eye.dir) + eye.fov / 2) / eye.fov) * cone.rays);
+    if (c.dist > cone.dist[Math.max(0, Math.min(cone.rays, i))] + 0.05) return null;
+  }
   return c;
 }
 
-/** The fan of points a cone reaches: rays across the fov, each cut short by walls and cover. */
-export function conePolygon(level, eye, raysPerRadian = 40) {
-  const rays = Math.max(8, Math.ceil(eye.fov * raysPerRadian));
+/** The wedge a cone reaches, as a fan of points (clipped by walls and cover, no slivers). */
+export function conePolygon(level, eye) {
+  const cone = coneRays(level, eye);
   const points = [{ x: eye.x, y: eye.y }];
-  for (let i = 0; i <= rays; i += 1) {
-    const a = eye.dir - eye.fov / 2 + (eye.fov * i) / rays;
-    const d = castRay(level, eye.x, eye.y, a, eye.range);
+  cone.dist.forEach((d, i) => {
+    const a = eye.dir - eye.fov / 2 + (eye.fov * i) / cone.rays;
     points.push({ x: eye.x + Math.cos(a) * d, y: eye.y + Math.sin(a) * d, cut: d < eye.range - 1e-3 });
-  }
+  });
   return points;
 }
 

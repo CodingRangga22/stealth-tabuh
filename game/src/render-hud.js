@@ -1,10 +1,11 @@
 // The carved teak-and-gold HUD: animated beat bar, rule banner, guard list with meters, visibility, noise, tools, strip.
-import { VIEW, PALETTE, label, drawKeris } from './render-map.js';
+import { VIEW, PALETTE, label, drawKeris, drawCoverPiece } from './render-map.js';
+import { T } from './cover.js';
 import { upcomingStrikes, strikeWindowAt, secondsToNext, TEMPOS } from './gamelan-beat.js';
 import { zoneAt } from './level-loader.js';
 import { kindOf } from './guard-kinds.js';
 import { ALERT, ALERT_WORDS, guardStatusLine } from './guard-alertness.js';
-import { ALERT_COLORS } from './render-actors.js';
+import { ALERT_COLORS, drawGuardFigure } from './render-actors.js';
 import { NOISE } from './noise.js';
 import { contentLine } from './levels.js';
 import { nearbyInteraction } from './tools.js';
@@ -187,19 +188,13 @@ export function drawPanel(ctx, world, spotInfo) {
   y += 56;
 
   const rows = world.guards.length;
-  const rowH = 46;
+  const rowH = rows > 3 ? 40 : 46;
   carvedPanel(ctx, x, y, w, 18 + rows * rowH, 'GUARDS');
   world.guards.forEach((g, i) => {
     const ry = y + 16 + i * rowH;
     const kind = kindOf(g);
     const color = ALERT_COLORS[g.alert];
-    ctx.fillStyle = kind.body;
-    ctx.strokeStyle = '#fff6dc';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(x + 20, ry + 10, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawGuardFigure(ctx, g.kind, x + 20, ry + 12, -Math.PI / 2, 0, false, 0.7);
     text(ctx, g.name, x + 32, ry + 10, 14, '#fff1cf');
     ctx.font = font(14);
     const nw = ctx.measureText(g.name).width;
@@ -242,15 +237,58 @@ export function drawPanel(ctx, world, spotInfo) {
 
   const left = PANEL.y + PANEL.h - y;
   if (left > 70) {
-    carvedPanel(ctx, x, y, w, Math.min(left - 2, 96), 'LEGEND');
+    const h = Math.min(left - 2, 136);
+    carvedPanel(ctx, x, y, w, h, 'LEGEND');
     const items = [
-      ['lamp pool = LIT, dark = SHADOW', '#ffcf7a'],
-      ['gold cone = a guard sees there', '#ffd98a'],
-      ['teal on the bar = steps silent', PALETTE.teal],
-      ['red ring = a step guards hear', '#ff8a6a'],
+      ['pillar - press your back to it (E)', '#efe6d2', (ix, iy) => icon(ctx, T.PILLAR, ix, iy)],
+      ['batik screen - step inside (E)', '#ffd9a0', (ix, iy) => icon(ctx, T.SCREEN, ix, iy)],
+      ['warm pool = LIT  ·  dark = SHADOW', '#ffcf7a', (ix, iy) => swatch(ctx, ix, iy, 'rgba(255,190,90,0.85)')],
+      ['gold wedge = a guard sees there', '#ffd98a', (ix, iy) => wedge(ctx, ix, iy)],
+      ['teal ring = step hidden by a strike', PALETTE.teal, (ix, iy) => ring(ctx, ix, iy, PALETTE.teal)],
+      ['red ring = a step guards hear', '#ff8a6a', (ix, iy) => ring(ctx, ix, iy, '#ff6a4a')],
     ];
-    items.slice(0, Math.floor((Math.min(left - 2, 96) - 16) / 19)).forEach(([s, c], i) => text(ctx, s, x + 16, y + 22 + i * 19, 13, c, '600'));
+    items.slice(0, Math.floor((h - 16) / 19)).forEach(([s, c, draw], i) => {
+      draw(x + 24, y + 22 + i * 19);
+      text(ctx, s, x + 40, y + 22 + i * 19, 13, c, '600');
+    });
   }
+}
+
+function icon(ctx, code, ix, iy) {
+  ctx.save();
+  ctx.translate(ix - 8.4, iy - 8.4);
+  ctx.scale(0.6, 0.6);
+  drawCoverPiece(ctx, code, 0, 0);
+  ctx.restore();
+}
+
+function swatch(ctx, ix, iy, color) {
+  const g = ctx.createRadialGradient(ix, iy, 0, ix, iy, 9);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(ix - 9, iy - 9, 18, 18);
+}
+
+function wedge(ctx, ix, iy) {
+  ctx.fillStyle = 'rgba(255,206,110,0.5)';
+  ctx.strokeStyle = 'rgba(255,206,110,1)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(ix - 8, iy);
+  ctx.lineTo(ix + 8, iy - 7);
+  ctx.lineTo(ix + 8, iy + 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function ring(ctx, ix, iy, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(ix, iy, 6.5, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
 /** Bottom strip: the content counts (from the level data) and the controls. */

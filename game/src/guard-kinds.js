@@ -18,7 +18,24 @@ export const GUARD_KINDS = {
     spot: 96, shadowSight: 3.2, hearing: 0.85, lantern: 2.6,
     body: '#b8322a', trim: '#f2c14e', ring: '#ffb04a',
   },
+  // The drummer leads the gamelan: at his marked waypoints he beats the kendang and the tempo changes.
+  drummer: {
+    key: 'drummer', label: 'DRUMMER', fov: 60 * DEG, range: 5.6, walk: 1.7, run: 3.5, turn: 3.0,
+    spot: 78, shadowSight: 2.4, hearing: 1.1, lantern: 2.0,
+    body: '#e9c46a', trim: '#5b2a86', ring: '#ffcf6a',
+  },
+  // The dog sees little and close, but its ears are sharp: it trots to every off-beat step it hears.
+  dog: {
+    key: 'dog', label: 'DOG', fov: 110 * DEG, range: 3.4, walk: 2.3, run: 4.6, turn: 5.0,
+    spot: 70, shadowSight: 1.6, hearing: 1.6, lantern: 0, followsNoise: true, stepWord: 'pad',
+    body: '#d9a066', trim: '#5a3418', ring: '#ff9e5e',
+  },
 };
+
+/** The word a guard's footstep ring shows ("clack" of sandals, "pad" of paws). */
+export function stepWord(guard) {
+  return kindOf(guard).stepWord ?? 'clack';
+}
 
 export function kindOf(guard) {
   return GUARD_KINDS[guard.kind] ?? GUARD_KINDS.watchman;
