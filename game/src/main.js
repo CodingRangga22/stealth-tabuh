@@ -5,7 +5,7 @@ import { zoneAt, tileAt } from './level-loader.js';
 import { T } from './cover.js';
 import { VIEW, buildMapLayer, drawLighting, drawMapOverlay, drawGamelanPulse, drawLabelText } from './render-map.js';
 import { drawRoutes, drawCones, drawRings, drawMarkers, drawGuards, drawPlayer, drawBubbles, drawSpotForecast } from './render-actors.js';
-import { drawTopBar, drawPanel, drawStrip } from './render-hud.js';
+import { drawTopBar, drawPanel, drawStrip, hudOverlaps } from './render-hud.js';
 import { drawTitle, drawSelect, drawHowTo, drawPause, drawResult } from './screens.js';
 import { createInput, moveAxes, drain, mapTileAt } from './input.js';
 import { createAudio } from './audio.js';
@@ -249,8 +249,8 @@ function drawPlay(time, hover) {
   }
   ctx.drawImage(game.mapLayer, 0, 0);
   drawLighting(ctx, w, game.darkCanvas, time);
-  drawGamelanPulse(ctx, w, time);
   beginLabels();
+  drawGamelanPulse(ctx, w, time);
   drawRoutes(ctx, w);
   drawCones(ctx, w);
   drawMapOverlay(ctx, w, time);
@@ -336,7 +336,7 @@ if (params.has('shot')) {
   game.focus = staged.screen === 'select' ? -2 : 0;
   render();
   window.__shotNote = staged.note ?? '';
-  window.__labelReport = game.labelReport ? { ...game.labelReport, actorsCut: game.actorsCut ?? 0 } : null;
+  window.__labelReport = game.labelReport ? { ...game.labelReport, actorsCut: game.actorsCut ?? 0, hudOverlaps: hudOverlaps() } : null;
   window.__shotReady = true;
 } else {
   let last = performance.now();

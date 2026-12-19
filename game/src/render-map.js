@@ -2,7 +2,7 @@
 import { T, TILE_INFO, isCover } from './cover.js';
 import { tileAt, isSolid, zoneAt } from './level-loader.js';
 import { TEMPOS } from './gamelan-beat.js';
-import { PRI, labelsActive, queueLabel } from './labels.js';
+import { PRI, labelsActive, queueLabel, reserve } from './labels.js';
 import { activeLights } from './lighting.js';
 import { visibilityPolygon } from './vision-cone.js';
 
@@ -534,6 +534,7 @@ export function drawGamelanPulse(ctx, world, time) {
     const hit0 = world.lastStrike[gong.zone];
     const age0 = hit0 ? world.t - hit0.t : 99;
     const { cx: gx, cy: gy } = drawGongSet(ctx, level, gong, age0 < 0.55 ? 1 - age0 / 0.55 : 0);
+    reserve(gx - 38, gy - 39, 76, 63);
     if (!ens || !gong.room) continue;
     const [rx, ry, rw, rh] = gong.room.r;
     const hit = world.lastStrike[gong.zone];
@@ -573,7 +574,7 @@ export function drawGamelanPulse(ctx, world, time) {
     plated.add(gong.zone);
     if (align === 'center') lx = Math.max(90, Math.min(level.w * S - 90, lx));
     const tempo = TEMPOS[ens.tempo];
-    label(ctx, `\u266A ${tempo.name} ${ens.bpm} BPM`, lx, ly, 14, '#7ff0dc', align, '800', { pri: PRI.actor });
+    label(ctx, `\u266A ${tempo.name} ${ens.bpm} BPM`, lx, ly, 14, '#7ff0dc', align, '800', { pri: PRI.must, near: true });
   }
 }
 
@@ -705,6 +706,10 @@ export function drawMapOverlay(ctx, world, time) {
       const code = tileAt(level, x, y);
       if (!isCover(code)) continue;
       // Cover is drawn again above the darkness, so every piece reads at a glance, lit or not.
+      // Map labels keep clear of every piece of cover (the layout treats these boxes as taken).
+      if (code === T.SCREEN) reserve(x * S - 8, y * S - 18, S + 16, S + 19);
+      else if (code === T.PILLAR) reserve(x * S, y * S, S, S);
+      else if (code !== T.GAMELAN) reserve(x * S + 2, y * S + 3, S - 4, S - 6);
       if (code === T.GAMELAN) continue;
       if (code === T.SCREEN && false) {
         ctx.strokeStyle = 'rgba(255,214,150,0.95)';
@@ -870,7 +875,7 @@ export function drawKeris(ctx, x, y, scale) {
  * (opts.pri, opts.plate for a dark backing plate, opts.family); elsewhere it draws at once.
  */
 export function label(ctx, text, x, y, size, color, align = 'center', weight = 'bold', opts = {}) {
-  const item = { text, x, y, size, color, align, weight, pri: opts.pri ?? PRI.info, plate: opts.plate, family: opts.family };
+  const item = { text, x, y, size, color, align, weight, pri: opts.pri ?? PRI.info, plate: opts.plate, family: opts.family, near: opts.near };
   if (labelsActive()) queueLabel(ctx, item);
   else drawLabelText(ctx, item, x, y);
 }

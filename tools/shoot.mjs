@@ -88,9 +88,11 @@ async function capture(page, url, width, height, format, quality, maxBytes) {
   const report = lr.result.value ? JSON.parse(lr.result.value) : null;
   if (report) {
     console.log(`  labels: ${report.shown} shown, ${report.dropped} dropped, ${report.overlaps} overlapping`);
-    if (report.overlaps > 0) throw new Error(`label overlap in ${url}`);
+    if (report.overlaps > 0) throw new Error(`label overlap (${(report.clashes ?? []).join(", ")}) in ${url}`);
     console.log(`  actors cut by the frame edge: ${report.actorsCut ?? 0}`);
     if (report.actorsCut > 0) throw new Error(`actor cut by the frame edge in ${url}`);
+    console.log(`  panel overlaps: ${report.hudOverlaps ?? 0}`);
+    if (report.hudOverlaps > 0) throw new Error(`panel overlap in ${url}`);
   }
   let q = quality;
   for (;;) {
