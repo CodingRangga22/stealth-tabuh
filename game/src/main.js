@@ -2,7 +2,7 @@
 import { createMission, stepMission, starsFor, spotWindow, STEP } from './mission.js';
 import { LEVELS } from './levels.js';
 import { zoneAt, tileAt } from './level-loader.js';
-import { T } from './cover.js';
+import { T, isCover } from './cover.js';
 import { VIEW, buildMapLayer, drawLighting, drawMapOverlay, drawGamelanPulse, drawLabelText } from './render-map.js';
 import { drawRoutes, drawCones, drawRings, drawMarkers, drawGuards, drawPlayer, drawBubbles, drawSpotForecast } from './render-actors.js';
 import { drawTopBar, drawPanel, drawStrip, hudOverlaps } from './render-hud.js';
@@ -239,6 +239,7 @@ function drawPlay(time, hover) {
       const outside = b[2] <= left || b[0] >= left + sw || b[3] <= top || b[1] >= top + sh;
       return !inside && !outside;
     }).length;
+    game.actorsOnCover = actorsOnCover(w, { x0: left * VIEW.TILE, y0: top * VIEW.TILE, x1: (left + sw) * VIEW.TILE, y1: (top + sh) * VIEW.TILE });
     ctx.translate(frame.x, frame.y);
     ctx.scale(sc, sc);
     ctx.translate(-left * VIEW.TILE, -top * VIEW.TILE);
@@ -285,6 +286,34 @@ function drawPlay(time, hover) {
   drawPanel(ctx, w, spotInfo);
   drawStrip(ctx);
   drawCornerButtons();
+}
+
+/** Shot check: how many actors (figure boxes, map pixels) overlap a drawn piece of cover. A hidden courier's own screen is exempt. */
+function actorsOnCover(w, frame) {
+  const S = VIEW.TILE;
+  const actors = w.guards.map((g) => {
+    const feet = g.y * S + 9;
+    const tall = g.kind === 'dog' ? 34 : g.kind === 'captain' ? 64 : 50;
+    return { name: g.name, x: g.x * S - 15, y: feet - tall, w: 30, h: tall + 8 };
+  });
+  if (!w.player.hidden) actors.push({ name: 'courier', x: w.player.x * S - 14, y: w.player.y * S - 38, w: 28, h: 55 });
+  const names = [];
+  for (const a of actors) {
+    if (a.x + a.w <= frame.x0 || a.x >= frame.x1 || a.y + a.h <= frame.y0 || a.y >= frame.y1) continue;
+    let hit = false;
+    for (let ty = Math.floor(a.y / S) - 1; ty <= Math.floor((a.y + a.h) / S) + 1 && !hit; ty += 1) {
+      for (let tx = Math.floor(a.x / S) - 1; tx <= Math.floor((a.x + a.w) / S) + 1 && !hit; tx += 1) {
+        const code = tileAt(w.level, tx, ty);
+        if (!isCover(code)) continue;
+        const px = tx * S;
+        const py = ty * S;
+        const b = code === T.SCREEN ? { x: px - 6, y: py - 14, w: S + 12, h: S + 14 } : code === T.PILLAR ? { x: px + 0.4, y: py + 0.4, w: S - 0.8, h: S - 0.8 } : { x: px + 2, y: py + 3, w: S - 4, h: S - 6 };
+        hit = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      }
+    }
+    if (hit) names.push(a.name);
+  }
+  return names;
 }
 
 function drawCornerButtons() {
@@ -336,7 +365,7 @@ if (params.has('shot')) {
   game.focus = staged.screen === 'select' ? -2 : 0;
   render();
   window.__shotNote = staged.note ?? '';
-  window.__labelReport = game.labelReport ? { ...game.labelReport, actorsCut: game.actorsCut ?? 0, hudOverlaps: hudOverlaps() } : null;
+  window.__labelReport = game.labelReport ? { ...game.labelReport, actorsCut: game.actorsCut ?? 0, actorsOnCover: (game.actorsOnCover ?? []).length, onCoverNames: game.actorsOnCover ?? [], hudOverlaps: hudOverlaps() } : null;
   window.__shotReady = true;
 } else {
   let last = performance.now();

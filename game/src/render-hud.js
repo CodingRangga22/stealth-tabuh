@@ -272,21 +272,22 @@ function drawPanelBody(ctx, world, spotInfo) {
   if (left > 60) {
     carvedPanel(ctx, x, y, w, left, 'LEGEND');
     const items = [
-      ['pillar, screen = hide (E)', '#efe6d2', (ix, iy) => { icon(ctx, T.PILLAR, ix - 10, iy); icon(ctx, T.SCREEN, ix + 10, iy); }],
+      ['pillar / screen = hide', '#efe6d2', (ix, iy) => { icon(ctx, T.PILLAR, ix - 12, iy); icon(ctx, T.SCREEN, ix + 13, iy); }],
       ['warm pool = LIT', '#ffcf7a', (ix, iy) => swatch(ctx, ix, iy, 'rgba(255,190,90,0.85)')],
       ['gold wedge = guard sees', '#ffd98a', (ix, iy) => wedge(ctx, ix, iy)],
       ['teal ring = step hidden', PALETTE.teal, (ix, iy) => ring(ctx, ix, iy, PALETTE.teal)],
       ['red ring = step heard', '#ff8a6a', (ix, iy) => ring(ctx, ix, iy, '#ff6a4a')],
     ];
     items.slice(0, Math.floor((left - 30) / 25)).forEach(([s, c, draw], i) => {
-      draw(x + 26, y + 36 + i * 25);
-      text(ctx, s, x + 48, y + 36 + i * 25, 15, c, '600');
+      // A fixed icon column (two icons wide); the words start after it on every row.
+      draw(x + 30, y + 36 + i * 25);
+      text(ctx, s, x + 64, y + 36 + i * 25, 15, c, '600');
     });
   }
 }
 
 function icon(ctx, code, ix, iy) {
-  track(ix - 8, iy - 15, 16, 23);
+  track(ix - 12, iy - 15, 24, 23);
   ctx.save();
   ctx.translate(ix - 8.4, iy - 8.4);
   ctx.scale(0.6, 0.6);

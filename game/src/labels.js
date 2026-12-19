@@ -1,7 +1,7 @@
 // Map label layout: labels queue up during a frame, then are placed by priority so none overlaps another or a reserved box.
 
 /** Priorities: must-show labels never drop; the rest move a row up or down, or drop, to stay clear. */
-export const PRI = { must: 100, bubble: 90, actor: 80, room: 60, info: 40, minor: 20 };
+export const PRI = { name: 120, must: 100, bubble: 90, actor: 80, room: 60, info: 40, minor: 20 };
 
 const queue = [];
 const reserved = [];
@@ -71,13 +71,16 @@ export function flushLabels(ctx, drawText) {
   let dropped = 0;
   let overlaps = 0;
   const clashes = [];
+  let maxNameNudge = 0;
   queue.sort((a, b) => b.pri - a.pri || a.order - b.order);
   for (const item of queue) {
     // A label whose thing is off the frame is not slid in (it would point at nothing): it is left out.
     if (bounds && (item.x < bounds.x0 || item.x > bounds.x1 || item.y < bounds.y0 - 10 || item.y > bounds.y1 + 10)) continue;
     const step = item.h + 2;
+    // An actor's name is placed first and only within 24 px of its actor (others then make room).
+    const nameTries = [[0, 0], [0, 8], [12, 0], [-12, 0], [0, 16], [12, 8], [-12, 8], [24, 0], [-24, 0], [0, 24]];
     // A label tied to a thing (item.near) only tries spots close to it; others may also slide a full width aside.
-    const tries = item.pri >= PRI.must && item.near ? [[0, 0], [0, -step], [0, step], [item.w * 0.3, 0], [-item.w * 0.3, 0], [item.w * 0.3, step], [-item.w * 0.3, step]] : item.pri >= PRI.must ? [[0, 0], [0, -step], [0, step], [0, -2 * step], [0, 2 * step], [item.w * 0.6, 0], [-item.w * 0.6, 0], [-item.w * 0.6, step], [item.w * 0.6, step], [-item.w, 0], [item.w, 0], [-item.w * 0.6, -step], [item.w * 0.6, -step], [0, 3 * step]] : [[0, 0], [0, -step], [0, step], [0, -2 * step], [0, 2 * step], [item.w * 0.55, 0], [-item.w * 0.55, 0]];
+    const tries = item.pri === PRI.name ? nameTries : item.pri >= PRI.must && item.near ? [[0, 0], [0, -step], [0, step], [item.w * 0.3, 0], [-item.w * 0.3, 0], [item.w * 0.3, step], [-item.w * 0.3, step]] : item.pri >= PRI.must ? [[0, 0], [0, -step], [0, step], [0, -2 * step], [0, 2 * step], [item.w * 0.6, 0], [-item.w * 0.6, 0], [-item.w * 0.6, step], [item.w * 0.6, step], [-item.w, 0], [item.w, 0], [-item.w * 0.6, -step], [item.w * 0.6, -step], [0, 3 * step]] : [[0, 0], [0, -step], [0, step], [0, -2 * step], [0, 2 * step], [item.w * 0.55, 0], [-item.w * 0.55, 0]];
     let spot = null;
     for (const [dx, dy] of tries) {
       const box = boxOf(item, dx, dy);
@@ -87,7 +90,7 @@ export function flushLabels(ctx, drawText) {
       }
     }
     if (!spot) {
-      if (item.pri < PRI.must) {
+      if (item.pri < PRI.must && item.pri !== PRI.name) {
         dropped += 1;
         continue;
       }
@@ -98,6 +101,7 @@ export function flushLabels(ctx, drawText) {
         clashes.push(item.text ?? "bubble");
       }
     }
+    if (item.pri === PRI.name) maxNameNudge = Math.max(maxNameNudge, Math.hypot(spot.box.x - boxOf(item, 0, 0).x, spot.box.y - boxOf(item, 0, 0).y));
     placed.push(spot.box);
     shown.push({ item, ...spot });
   }
@@ -116,5 +120,5 @@ export function flushLabels(ctx, drawText) {
       drawText(ctx, item, item.x + (box.x - boxOf(item, 0, 0, true).x), item.y + (box.y - boxOf(item, 0, 0, true).y));
     }
   }
-  return { shown: shown.length, dropped, overlaps, clashes };
+  return { shown: shown.length, dropped, overlaps, clashes, maxNameNudge: Math.round(maxNameNudge) };
 }

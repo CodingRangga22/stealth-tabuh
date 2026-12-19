@@ -89,8 +89,12 @@ async function capture(page, url, width, height, format, quality, maxBytes) {
   if (report) {
     console.log(`  labels: ${report.shown} shown, ${report.dropped} dropped, ${report.overlaps} overlapping`);
     if (report.overlaps > 0) throw new Error(`label overlap (${(report.clashes ?? []).join(", ")}) in ${url}`);
+    console.log(`  names: furthest ${report.maxNameNudge ?? 0} px from their actor`);
+    if ((report.maxNameNudge ?? 0) > 24) throw new Error(`name label more than 24 px from its actor in ${url}`);
     console.log(`  actors cut by the frame edge: ${report.actorsCut ?? 0}`);
     if (report.actorsCut > 0) throw new Error(`actor cut by the frame edge in ${url}`);
+    console.log(`  actors on cover: ${report.actorsOnCover ?? 0} ${(report.onCoverNames ?? []).join(" ")}`);
+    if (report.actorsOnCover > 0) throw new Error(`actor standing on cover in ${url}`);
     console.log(`  panel overlaps: ${report.hudOverlaps ?? 0}`);
     if (report.hudOverlaps > 0) throw new Error(`panel overlap in ${url}`);
   }

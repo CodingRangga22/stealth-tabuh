@@ -438,7 +438,7 @@ export function drawGuards(ctx, world, time) {
       ctx.restore();
     }
     guard.labelTop = top;
-    label(ctx, guard.name, x, feet + 17, 14, ALERT_COLORS[guard.alert] === ALERT_COLORS[0] ? '#fff1cf' : color, 'center', 'bold', { pri: PRI.actor });
+    label(ctx, guard.name, x, feet + 17, 14, ALERT_COLORS[guard.alert] === ALERT_COLORS[0] ? '#fff1cf' : color, 'center', 'bold', { pri: PRI.name });
   }
 }
 
