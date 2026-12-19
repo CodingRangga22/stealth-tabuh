@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>contact sheet</title>
+<style>html,body{margin:0;background:#fff}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// Judge-style contact sheet (cover fitted in 768x480, the rest in a row beneath) or a 300 px stack, for review.
+const params = new URLSearchParams(location.search);
+const files = JSON.parse(params.get('files'));
+const mode = params.get('mode');
+const imgs = await Promise.all(files.map((f) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = `../screenshots/${f}`; })));
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+if (mode === 'sheet') {
+  c.width = 768; c.height = 680;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  const cover = imgs[0];
+  const s = Math.min(768 / cover.width, 480 / cover.height);
+  ctx.drawImage(cover, 0, 0, cover.width * s, cover.height * s);
+  const rest = imgs.slice(1);
+  const cw = Math.floor(768 / Math.max(1, rest.length));
+  rest.forEach((img, i) => { const k = Math.min((cw - 6) / img.width, 190 / img.height); ctx.drawImage(img, i * cw + 3, 486, img.width * k, img.height * k); });
+} else {
+  c.width = 300; c.height = imgs.length * 196;
+  imgs.forEach((img, i) => ctx.drawImage(img, 0, i * 196, 300, 300 * img.height / img.width));
+}
+window.__shotReady = true;
+</script></body></html>

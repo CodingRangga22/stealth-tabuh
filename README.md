@@ -10,6 +10,26 @@ A top-down stealth game in an original palace compound at night. You are a quiet
 stolen keris to its shrine and slipping out through the lit gate. Original art drawn in code,
 synthesized sound, no network, no build step.
 
+**3 LEVELS · 1 WING · 2 GUARD KINDS · 6 COVER KINDS · 4 TOOLS · 3 TEMPOS** (counted in `game/src/levels.js`)
+
+- **The rule:** the gamelan's strikes (gong, kenong, kempul) open short windows on the beat bar. Steps inside a
+  window are silent; steps between strikes make a noise ring every guard inside it hears, through walls.
+- **Guards:** watchmen and a long-sighted captain walk dotted patrol loops with numbered waypoints and waits.
+  Raycast lantern cones are cut by walls and cover. Each guard has a meter: CALM → CURIOUS ? → SEARCHING ! →
+  ALARM, and loses you again ("lost you - back to rounds in 4s") if you break line of sight.
+- **Light:** pelita lamps make warm pools. In a pool you are LIT and seen faster; in the dark you are hidden
+  beyond a guard's short shadow sight.
+- **Tools:** toss a pebble to lure a guard, snuff a pelita, hide in a batik screen or press to a pillar, wait for the gong.
+- **Stars:** UNSEEN · NO ALARM · PAR TIME on every level.
+
+## Checks
+
+```sh
+node tools/autopilot-check.mjs   # plans and replays every level: won, unseen, no alarm
+node tools/keyboard-check.mjs    # wins every level with arrow-key input only
+node tools/shoot.mjs shots       # renders screenshots/ from shots.json (real rules, fixed scripts)
+```
+
 ## Run it
 
 ```sh
