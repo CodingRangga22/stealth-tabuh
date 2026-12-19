@@ -229,7 +229,7 @@ function drawPanelBody(ctx, world, spotInfo) {
   y += 60;
 
   const rows = world.guards.length;
-  const rowH = rows > 4 ? 50 : 56;
+  const rowH = 50;
   carvedPanel(ctx, x, y, w, 30 + rows * rowH, 'GUARDS');
   world.guards.forEach((g, i) => {
     const ry = y + 32 + i * rowH;
@@ -269,19 +269,62 @@ function drawPanelBody(ctx, world, spotInfo) {
   y += 50;
 
   const left = PANEL.y + PANEL.h - y;
+  const legendItems = [
+    ['pillar / screen = hide', '#efe6d2', (ix, iy) => { icon(ctx, T.PILLAR, ix - 12, iy); icon(ctx, T.SCREEN, ix + 13, iy); }],
+    ['warm pool = LIT', '#ffcf7a', (ix, iy) => swatch(ctx, ix, iy, 'rgba(255,190,90,0.85)')],
+    ['gold wedge = guard sees', '#ffd98a', (ix, iy) => wedge(ctx, ix, iy)],
+    ['teal ring = step hidden', PALETTE.teal, (ix, iy) => ring(ctx, ix, iy, PALETTE.teal)],
+    ['red ring = step heard', '#ff8a6a', (ix, iy) => ring(ctx, ix, iy, '#ff6a4a')],
+  ];
+  const LEG_ROW = 23;
+  const legendH = 30 + legendItems.length * LEG_ROW;
+  // What is left under the legend becomes the GUARD KINDS box (4 rows, or a 2x2 grid when short); the panel
+  // always ends at the same bottom edge, whichever box takes the last of the height.
+  const rest = left - legendH - 8;
+  const kindsLayout = rest >= 30 + 4 * 21 ? 'rows' : rest >= 30 + 2 * 40 ? 'grid' : null;
   if (left > 60) {
-    carvedPanel(ctx, x, y, w, left, 'LEGEND');
-    const items = [
-      ['pillar / screen = hide', '#efe6d2', (ix, iy) => { icon(ctx, T.PILLAR, ix - 12, iy); icon(ctx, T.SCREEN, ix + 13, iy); }],
-      ['warm pool = LIT', '#ffcf7a', (ix, iy) => swatch(ctx, ix, iy, 'rgba(255,190,90,0.85)')],
-      ['gold wedge = guard sees', '#ffd98a', (ix, iy) => wedge(ctx, ix, iy)],
-      ['teal ring = step hidden', PALETTE.teal, (ix, iy) => ring(ctx, ix, iy, PALETTE.teal)],
-      ['red ring = step heard', '#ff8a6a', (ix, iy) => ring(ctx, ix, iy, '#ff6a4a')],
-    ];
-    items.slice(0, Math.floor((left - 30) / 25)).forEach(([s, c, draw], i) => {
+    const h = kindsLayout ? legendH : left;
+    carvedPanel(ctx, x, y, w, h, 'LEGEND');
+    legendItems.slice(0, Math.floor((h - 26) / LEG_ROW)).forEach(([s, c, draw], i) => {
       // A fixed icon column (two icons wide); the words start after it on every row.
-      draw(x + 30, y + 36 + i * 25);
-      text(ctx, s, x + 64, y + 36 + i * 25, 15, c, '600');
+      draw(x + 30, y + 34 + i * LEG_ROW);
+      text(ctx, s, x + 64, y + 34 + i * LEG_ROW, 15, c, '600');
+    });
+    if (kindsLayout) drawGuardKinds(ctx, x, y + legendH + 8, w, rest, kindsLayout);
+  }
+}
+
+const KIND_NOTES = [
+  ['watchman', 'Watchman', 'walks his loop', 'walks a loop'],
+  ['captain', 'Captain', 'long cone, slow turn', 'long cone'],
+  ['drummer', 'Drummer', 'changes the tempo', 'sets tempo'],
+  ['dog', 'Dog', 'follows noise, sees little', 'hunts noise'],
+];
+
+/** The four guard kinds, each as its figure, its name and what it does. */
+function drawGuardKinds(ctx, x, y, w, h, layout) {
+  carvedPanel(ctx, x, y, w, h, 'GUARD KINDS');
+  if (layout === 'rows') {
+    const rowH = Math.min(30, Math.floor((h - 30) / 4));
+    KIND_NOTES.forEach(([key, name, note], i) => {
+      const iy = y + 30 + rowH / 2 - 4 + i * rowH;
+      track(x + 9, iy - 9, 14, 17);
+      drawGuardFigure(ctx, key, x + 16, iy + 5, 0, 0, false, 0.3);
+      const ring = kindOf({ kind: key }).ring;
+      text(ctx, name, x + 28, iy, 15, ring, 'bold');
+      ctx.font = font(15);
+      const nw = ctx.measureText(name).width;
+      fitText(ctx, note, x + 33 + nw, iy, 15, '#e9dcc0', '600', 'left', w - 41 - nw);
+    });
+  } else {
+    const cw = (w - 20) / 2;
+    KIND_NOTES.forEach(([key, name, , gist], i) => {
+      const cx = x + 10 + (i % 2) * cw;
+      const cy = y + 30 + Math.floor(i / 2) * 40;
+      track(cx + 2, cy - 2, 16, 22);
+      drawGuardFigure(ctx, key, cx + 10, cy + 12, 0, 0, false, 0.32);
+      text(ctx, name, cx + 24, cy + 6, 15, kindOf({ kind: key }).ring, 'bold');
+      text(ctx, gist, cx + 24, cy + 24, 15, '#e9dcc0', '600');
     });
   }
 }

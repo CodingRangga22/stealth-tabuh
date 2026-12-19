@@ -197,7 +197,8 @@ export function drawSelect(ctx, time, focus, save) {
       // The guards as their figures, one per kind, then the tempos this night plays.
       text(ctx, `${l.guards.length} guards`, tx, y + 48, 13, '#d9c8a6', '600', 'left');
       const kinds = [...new Set(l.guards.map((gd) => gd.kind))];
-      kinds.forEach((k, n) => drawGuardFigure(ctx, k, tx + 76 + n * 24, y + 48, -Math.PI / 2, 0, false, 0.45));
+      // Small figures standing on the "N guards" line, short enough to stay clear of the title above.
+      kinds.forEach((k, n) => drawGuardFigure(ctx, k, tx + 78 + n * 20, y + 54, -Math.PI / 2, 0, false, 0.3));
       const tempos = [l.tempo, ...(l.zones ?? []).map((z) => z.tempo)];
       const drums = l.guards.some((gd) => gd.kind === 'drummer');
       // Third line: the tempos (teal) then par and pebbles, and the best time only where it still fits the card.
