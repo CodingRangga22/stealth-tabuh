@@ -200,8 +200,15 @@ export function drawSelect(ctx, time, focus, save) {
       kinds.forEach((k, n) => drawGuardFigure(ctx, k, tx + 76 + n * 24, y + 44, -Math.PI / 2, 0, false, 0.62));
       const tempos = [l.tempo, ...(l.zones ?? []).map((z) => z.tempo)];
       const drums = l.guards.some((gd) => gd.kind === 'drummer');
-      text(ctx, `${tempos.join(' + ')}${drums ? ' (drummed)' : ''}`, tx + 76 + kinds.length * 24, y + 44, 13, PALETTE.teal, '600', 'left');
-      text(ctx, `par ${l.par}s · ${l.pebbles} pebbles${best ? ` · best ${best.time.toFixed(1)}s` : ''}`, tx, y + 66, 13, '#bfa57a', '600', 'left');
+      // Third line: the tempos (teal) then par and pebbles, and the best time only where it still fits the card.
+      const tempoText = `${tempos.join(' + ')}${drums ? ', drummed' : ''}`;
+      text(ctx, tempoText, tx, y + 66, 13, PALETTE.teal, '600', 'left');
+      ctx.font = '600 13px "Segoe UI", Tahoma, sans-serif';
+      let rest = ` · par ${l.par}s · ${l.pebbles} pebbles`;
+      const room = wx + cardW - 12 - tx - ctx.measureText(tempoText).width;
+      if (best && ctx.measureText(`${rest} · best ${best.time.toFixed(1)}s`).width <= room) rest += ` · best ${best.time.toFixed(1)}s`;
+      else if (ctx.measureText(rest).width > room) rest = ` · par ${l.par}s`;
+      text(ctx, rest, tx + ctx.measureText(tempoText).width, y + 66, 13, '#bfa57a', '600', 'left');
       ['UNSEEN', 'NO ALARM', 'PAR'].forEach((n, k) => {
         const got = best?.stars?.[k];
         const sx = tx + [0, 84, 190][k];
