@@ -235,51 +235,75 @@ export function drawCoverPiece(ctx, code, x, y, seed = 0) {
   }
 }
 
-/** A folding batik screen standing on its tile: three hinged panels of patterned cloth in a carved teak frame. */
+/**
+ * A folding batik screen, 1.5x a tile: three hinged panels standing in a zigzag (the middle one set back), each a
+ * teak frame round soga-brown cloth with cream parang slashes, gold hinge posts, a shadow on the floor.
+ */
 function drawBatikScreen(ctx, px, py) {
-  const panels = [
-    { x: px + 1, w: 8.6, skew: -2.2, shade: 0.72 },
-    { x: px + 9.6, w: 8.8, skew: 0, shade: 1 },
-    { x: px + 18.4, w: 8.6, skew: 2.2, shade: 0.72 },
-  ];
-  const top = py + 1;
-  const bottom = py + S - 3;
+  const cx = px + S / 2;
+  const base = py + S - 1;
+  const pw = 13.5;
+  const h = 36;
+  const xs = [cx - pw * 1.5, cx - pw * 0.5, cx + pw * 0.5, cx + pw * 1.5];
+  // Hinge heights: the outer panels come forward (lower on screen), the middle one stands back.
+  const front = [0, -5, -5, 0];
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
   ctx.beginPath();
-  ctx.ellipse(px + S / 2 + 3, bottom + 1, 15, 3.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 4, base + 1, pw * 1.9, 5, 0, 0, Math.PI * 2);
   ctx.fill();
-  for (const p of panels) {
-    const t = top + Math.abs(p.skew);
-    const b = bottom - Math.abs(p.skew) * 0.5;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(p.x, t, p.w, b - t);
-    ctx.clip();
-    // Soga-brown cloth with cream parang slashes and indigo dots.
-    ctx.fillStyle = p.shade < 1 ? '#a3481f' : '#cf6a2e';
-    ctx.fillRect(p.x, t, p.w, b - t);
-    ctx.strokeStyle = p.shade < 1 ? 'rgba(230,200,150,0.7)' : '#f2ddb0';
-    ctx.lineWidth = 1.4;
-    for (let k = -2; k < 7; k += 1) {
+  for (let i = 0; i < 3; i += 1) {
+    const x0 = xs[i];
+    const x1 = xs[i + 1];
+    const b0 = base + front[i];
+    const b1 = base + front[i + 1];
+    const quad = [[x0, b0], [x1, b1], [x1, b1 - h], [x0, b0 - h]];
+    const path = () => {
       ctx.beginPath();
-      ctx.moveTo(p.x - 2, t + k * 5);
-      ctx.lineTo(p.x + p.w + 2, t + k * 5 + 7);
+      quad.forEach(([qx, qy], k) => (k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy)));
+      ctx.closePath();
+    };
+    ctx.save();
+    path();
+    ctx.clip();
+    const lit = i === 1;
+    ctx.fillStyle = lit ? '#d0702f' : '#9a4220';
+    ctx.fillRect(x0 - 1, Math.min(b0, b1) - h - 1, x1 - x0 + 2, h + 8);
+    ctx.strokeStyle = lit ? '#fbe6b8' : 'rgba(240,210,160,0.8)';
+    ctx.lineWidth = 1.6;
+    for (let k = -3; k < 9; k += 1) {
+      ctx.beginPath();
+      ctx.moveTo(x0 - 2, b0 - h + k * 6);
+      ctx.lineTo(x1 + 2, b1 - h + k * 6 + 8);
       ctx.stroke();
     }
-    ctx.fillStyle = '#2b3a6e';
-    for (let k = 0; k < 4; k += 1) {
+    ctx.fillStyle = '#26376e';
+    for (let k = 0; k < 5; k += 1) {
       ctx.beginPath();
-      ctx.arc(p.x + p.w / 2, t + 3 + k * 6, 1.1, 0, Math.PI * 2);
+      ctx.arc((x0 + x1) / 2, (b0 + b1) / 2 - h + 4 + k * 7, 1.3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
+    ctx.strokeStyle = '#3a1c0c';
+    ctx.lineWidth = 3;
+    path();
+    ctx.stroke();
     ctx.strokeStyle = '#fff0cc';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(p.x + 0.5, t + 0.5, p.w - 1, b - t - 1);
-    ctx.fillStyle = '#e0a84a';
+    ctx.lineWidth = 1.3;
+    path();
+    ctx.stroke();
+  }
+  // Gold hinge posts with knob tops at each fold.
+  ctx.strokeStyle = '#e8b64c';
+  ctx.lineWidth = 2.2;
+  ctx.fillStyle = '#ffd98a';
+  for (let i = 0; i < 4; i += 1) {
     ctx.beginPath();
-    ctx.arc(p.x + p.w / 2, t - 0.5, 1.6, 0, Math.PI * 2);
+    ctx.moveTo(xs[i], base + front[i] + 1);
+    ctx.lineTo(xs[i], base + front[i] - h - 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(xs[i], base + front[i] - h - 3, 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

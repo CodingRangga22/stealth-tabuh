@@ -89,6 +89,8 @@ async function capture(page, url, width, height, format, quality, maxBytes) {
   if (report) {
     console.log(`  labels: ${report.shown} shown, ${report.dropped} dropped, ${report.overlaps} overlapping`);
     if (report.overlaps > 0) throw new Error(`label overlap in ${url}`);
+    console.log(`  actors cut by the frame edge: ${report.actorsCut ?? 0}`);
+    if (report.actorsCut > 0) throw new Error(`actor cut by the frame edge in ${url}`);
   }
   let q = quality;
   for (;;) {

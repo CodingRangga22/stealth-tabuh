@@ -1,5 +1,6 @@
 // Draws what moves: golden vision cones cut by cover, patrol loops with timed waypoints, footstep rings, guards and courier.
-import { VIEW, PALETTE, label, drawKeris } from './render-map.js';
+import { VIEW, PALETTE, label, drawKeris, drawCoverPiece } from './render-map.js';
+import { T } from './cover.js';
 import { conePolygon } from './vision-cone.js';
 import { kindOf } from './guard-kinds.js';
 import { ALERT, ALERT_WORDS } from './guard-alertness.js';
@@ -86,15 +87,19 @@ export function drawRings(ctx, world) {
   ctx.save();
   const newest = new Map();
   for (const ring of world.rings) if (ring.word) newest.set(ring.source, ring);
+  // The courier's rings follow the step being taken now: stepping on a strike, the older red (heard) rings are not shown.
+  const own = world.rings.filter((ring) => ring.kind === 'walk' || ring.kind === 'run' || ring.kind === 'hush');
+  const silentNow = own.length > 0 && own[own.length - 1].kind === 'hush';
   for (const ring of world.rings) {
+    if (silentNow && (ring.kind === 'walk' || ring.kind === 'run')) continue;
     const k = ring.age / ring.life;
     const r = Math.max(2, ring.radius * S * Math.min(1, 0.25 + k * 1.1));
     let color;
     let width = 2;
     if (ring.kind === 'hush') {
-      color = `rgba(85,224,198,${0.7 * (1 - k)})`;
-      ctx.setLineDash([3, 4]);
-      width = 1.5;
+      color = `rgba(85,224,198,${0.95 * (1 - k * 0.8)})`;
+      ctx.setLineDash([5, 4]);
+      width = 2.4;
     } else if (ring.kind === 'guardStep') {
       // A guard's footfall: a bold warm ring that shows through walls, a dot where the foot landed.
       color = `rgba(255,214,130,${1 - k * 0.8})`;
@@ -521,6 +526,8 @@ export function drawPlayer(ctx, world, time) {
   ctx.globalAlpha = p.hidden ? 0.6 : 1;
   drawCourierFigure(ctx, x, y, p.dir);
   ctx.restore();
+  // Hidden in a batik screen: the screen stands in front of the dimmed courier.
+  if (p.hidden) drawCoverPiece(ctx, T.SCREEN, p.hidden.tx, p.hidden.ty);
   if (p.hasKeris) drawKeris(ctx, x - 14, y - 6, 0.8);
   reserve(x - 15, y - 40, 30, 52);
   let tag;
@@ -535,13 +542,13 @@ export function drawPlayer(ctx, world, time) {
     tag = 'IN SHADOW - HIDDEN';
     color = PALETTE.teal;
   }
-  const ty = y - 50 < 10 ? y + 40 : y - 50;
+  const ty = p.hidden || y - 50 < 10 ? y + 30 : y - 50;
   label(ctx, tag, x, ty, 15, color, 'center', '800', { pri: PRI.must });
   if (world.nearMissLabel > 0) {
     const a = Math.min(1, world.nearMissLabel * 2);
     ctx.save();
     ctx.globalAlpha = a;
-    label(ctx, 'NEAR MISS!', x, ty === y + 40 ? y + 62 : y + 32, 20, '#ff6a3d', 'center', '900', { pri: PRI.must });
+    label(ctx, 'NEAR MISS!', x, ty === y + 30 ? y + 52 : y + 32, 20, '#ff6a3d', 'center', '900', { pri: PRI.must });
     ctx.restore();
   }
 }

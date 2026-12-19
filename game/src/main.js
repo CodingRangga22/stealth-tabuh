@@ -229,8 +229,16 @@ function drawPlay(time, hover) {
     const lh = w.level.h;
     const sw = frame.w / (sc * VIEW.TILE);
     const sh = frame.h / (sc * VIEW.TILE);
-    const left = Math.max(0, Math.min(lw - sw, (x0 + x1) / 2 - sw / 2));
-    const top = Math.max(0, Math.min(lh - sh, (y0 + y1) / 2 - sh / 2));
+    const left = sw >= lw ? (lw - sw) / 2 : Math.max(0, Math.min(lw - sw, (x0 + x1) / 2 - sw / 2));
+    const top = sh >= lh ? (lh - sh) / 2 : Math.max(0, Math.min(lh - sh, (y0 + y1) / 2 - sh / 2));
+    // Shot check: an actor is either wholly in the frame or wholly out of it, never cut by the edge.
+    const boxes = [...w.guards.map((g) => [g.x, g.y]), w.player.hidden ? [w.player.hidden.tx + 0.5, w.player.hidden.ty + 0.5] : [w.player.x, w.player.y]];
+    game.actorsCut = boxes.filter(([ax, ay]) => {
+      const b = [ax - 0.7, ay - 2.4, ax + 0.7, ay + 0.9];
+      const inside = b[0] >= left && b[1] >= top && b[2] <= left + sw && b[3] <= top + sh;
+      const outside = b[2] <= left || b[0] >= left + sw || b[3] <= top || b[1] >= top + sh;
+      return !inside && !outside;
+    }).length;
     ctx.translate(frame.x, frame.y);
     ctx.scale(sc, sc);
     ctx.translate(-left * VIEW.TILE, -top * VIEW.TILE);
@@ -328,7 +336,7 @@ if (params.has('shot')) {
   game.focus = staged.screen === 'select' ? -2 : 0;
   render();
   window.__shotNote = staged.note ?? '';
-  window.__labelReport = game.labelReport ?? null;
+  window.__labelReport = game.labelReport ? { ...game.labelReport, actorsCut: game.actorsCut ?? 0 } : null;
   window.__shotReady = true;
 } else {
   let last = performance.now();
