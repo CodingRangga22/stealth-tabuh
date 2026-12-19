@@ -2,15 +2,16 @@
 import { T, TILE_INFO, isCover } from './cover.js';
 import { tileAt, isSolid, zoneAt } from './level-loader.js';
 import { TEMPOS } from './gamelan-beat.js';
+import { PRI, labelsActive, queueLabel } from './labels.js';
 import { activeLights } from './lighting.js';
 import { visibilityPolygon } from './vision-cone.js';
 
 /** Screen layout: the map sits left, under the top bar. Tiles are 28 px. */
-export const VIEW = { W: 1280, H: 800, TILE: 28, MAP_X: 8, MAP_Y: 78, MAP_W: 34 * 28, MAP_H: 24 * 28 };
+export const VIEW = { W: 1280, H: 800, TILE: 28, MAP_X: 34, MAP_Y: 78, MAP_W: 34 * 28, MAP_H: 24 * 28 };
 const S = VIEW.TILE;
 
 export const PALETTE = {
-  dark: 'rgba(5,4,12,0.74)',
+  dark: 'rgba(3,7,26,0.86)',
   gold: '#e8b64c',
   goldBright: '#ffd98a',
   teal: '#55e0c6',
@@ -163,105 +164,12 @@ export function drawCoverPiece(ctx, code, x, y, seed = 0) {
   const cx = px + S / 2;
   const cy = py + S / 2;
   if (code === T.PILLAR) {
-    // A round stone column: its long cast shadow on the floor, the shaft, a carved capital ring.
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.beginPath();
-    ctx.ellipse(cx + 7, cy + 8, 13, 7, 0.75, 0, Math.PI * 2);
-    ctx.fill();
-    const g = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 11);
-    g.addColorStop(0, '#e4dccb');
-    g.addColorStop(0.6, '#a59c8b');
-    g.addColorStop(1, '#5f584d');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#3b352d';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-    ctx.stroke();
+    drawPillar(ctx, cx, cy);
   } else if (code === T.SCREEN) {
-    // A folding batik screen: three hinged panels in a zigzag, soga brown with a cream parang pattern.
-    const pts = screenZigzag(px, cy);
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.8)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetX = 3;
-    ctx.shadowOffsetY = 4;
-    ctx.strokeStyle = '#3a1c10';
-    ctx.lineWidth = 9;
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-    ctx.stroke();
-    ctx.restore();
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#8a3c1e';
-    ctx.lineWidth = 6.5;
-    ctx.beginPath();
-    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-    ctx.stroke();
-    ctx.fillStyle = '#f3dfb0';
-    for (let i = 0; i < 3; i += 1) {
-      const [ax, ay] = pts[i];
-      const [bx, by] = pts[i + 1];
-      for (let k = 1; k <= 3; k += 1) {
-        const t = k / 4;
-        ctx.beginPath();
-        ctx.arc(ax + (bx - ax) * t, ay + (by - ay) * t, 1.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.fillStyle = '#e8b85a';
-    for (const [hx, hy] of pts) {
-      ctx.beginPath();
-      ctx.arc(hx, hy, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    drawBatikScreen(ctx, px, py);
   } else if (code === T.GAMELAN) {
-    coverShadow(ctx, x, y, () => {
-      ctx.fillStyle = '#4a2814';
-      ctx.fillRect(px + 1, py + 3, S - 2, S - 6);
-    });
-    ctx.strokeStyle = '#c8903f';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(px + 1.5, py + 3.5, S - 3, S - 7);
-    if (seed === 'gong') {
-      // The gong on its frame: two carved posts, a crossbar, the bronze gong with its boss.
-      ctx.fillStyle = '#7a4a22';
-      ctx.fillRect(px + 2, py + 4, 3, S - 8);
-      ctx.fillRect(px + S - 5, py + 4, 3, S - 8);
-      ctx.fillRect(px + 2, py + 6, S - 4, 2.5);
-      const gg = ctx.createRadialGradient(cx - 2, cy - 1, 1, cx, cy + 1, 9);
-      gg.addColorStop(0, '#ffe39a');
-      gg.addColorStop(0.5, '#c98a2c');
-      gg.addColorStop(1, '#6a3d12');
-      ctx.fillStyle = gg;
-      ctx.beginPath();
-      ctx.arc(cx, cy + 1.5, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffeab0';
-      ctx.beginPath();
-      ctx.arc(cx, cy + 1.5, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // A bonang row: two lines of small bronze kettles on cords.
-      for (let r = 0; r < 2; r += 1) {
-        for (let i = 0; i < 3; i += 1) {
-          const kx = px + 6 + i * 8;
-          const ky = py + 10 + r * 9;
-          ctx.fillStyle = '#b97a2c';
-          ctx.beginPath();
-          ctx.arc(kx, ky, 3.4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffd98a';
-          ctx.beginPath();
-          ctx.arc(kx - 0.6, ky - 0.6, 1.3, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
+    ctx.fillStyle = '#2e1a0c';
+    ctx.fillRect(px + 1, py + 3, S - 2, S - 6);
   } else if (code === T.PLANTER) {
     coverShadow(ctx, x, y, () => {
       ctx.fillStyle = '#5b5552';
@@ -327,6 +235,245 @@ export function drawCoverPiece(ctx, code, x, y, seed = 0) {
   }
 }
 
+/** A folding batik screen standing on its tile: three hinged panels of patterned cloth in a carved teak frame. */
+function drawBatikScreen(ctx, px, py) {
+  const panels = [
+    { x: px + 1, w: 8.6, skew: -2.2, shade: 0.72 },
+    { x: px + 9.6, w: 8.8, skew: 0, shade: 1 },
+    { x: px + 18.4, w: 8.6, skew: 2.2, shade: 0.72 },
+  ];
+  const top = py + 1;
+  const bottom = py + S - 3;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.beginPath();
+  ctx.ellipse(px + S / 2 + 3, bottom + 1, 15, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const p of panels) {
+    const t = top + Math.abs(p.skew);
+    const b = bottom - Math.abs(p.skew) * 0.5;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.x, t, p.w, b - t);
+    ctx.clip();
+    // Soga-brown cloth with cream parang slashes and indigo dots.
+    ctx.fillStyle = p.shade < 1 ? '#a3481f' : '#cf6a2e';
+    ctx.fillRect(p.x, t, p.w, b - t);
+    ctx.strokeStyle = p.shade < 1 ? 'rgba(230,200,150,0.7)' : '#f2ddb0';
+    ctx.lineWidth = 1.4;
+    for (let k = -2; k < 7; k += 1) {
+      ctx.beginPath();
+      ctx.moveTo(p.x - 2, t + k * 5);
+      ctx.lineTo(p.x + p.w + 2, t + k * 5 + 7);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#2b3a6e';
+    for (let k = 0; k < 4; k += 1) {
+      ctx.beginPath();
+      ctx.arc(p.x + p.w / 2, t + 3 + k * 6, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#fff0cc';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(p.x + 0.5, t + 0.5, p.w - 1, b - t - 1);
+    ctx.fillStyle = '#e0a84a';
+    ctx.beginPath();
+    ctx.arc(p.x + p.w / 2, t - 0.5, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A round stone column, 1.3x: its long cast shadow, a shaded shaft and a carved capital ring. */
+function drawPillar(ctx, cx, cy) {
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.beginPath();
+  ctx.ellipse(cx + 9, cy + 10, 17, 9, 0.75, 0, Math.PI * 2);
+  ctx.fill();
+  const g = ctx.createRadialGradient(cx - 4, cy - 4, 1, cx, cy, PILLAR_R);
+  g.addColorStop(0, '#f0e9da');
+  g.addColorStop(0.6, '#aaa190');
+  g.addColorStop(1, '#5a5348');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, PILLAR_R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3b352d';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(cx, cy, PILLAR_R * 0.64, 0, Math.PI * 2);
+  ctx.stroke();
+}
+const PILLAR_R = 13.6;
+
+/**
+ * A gamelan set along its rack: a big bronze gong hanging in a carved frame (about three tiles across) and a row of
+ * bonang pots. On a strike the gong flashes gold. `flash` runs 0..1.
+ */
+function drawGongSet(ctx, level, gong, flash) {
+  const along = gong.across ? [1, 0] : [0, 1];
+  const start = [gong.x * S, gong.y * S];
+  const len = gong.run * S;
+  // The frame takes the first 2.2 tiles of the rack (centred on them); the bonang row fills what is left.
+  const frameLen = Math.min(len, 2.3 * S);
+  const gcx = start[0] + (gong.across ? frameLen / 2 : S / 2);
+  const gcy = start[1] + (gong.across ? S / 2 : frameLen / 2);
+  // Lean the set toward the wall it stands against, so it hangs from the wall and leaves the floor clear.
+  let ox = 0;
+  let oy = 0;
+  if (gong.across && isSolid(level, gong.x, gong.y - 1)) oy = -8;
+  else if (gong.across && isSolid(level, gong.x, gong.y + 1)) oy = 4;
+  else if (!gong.across && isSolid(level, gong.x + 1, gong.y)) ox = 6;
+  else if (!gong.across && isSolid(level, gong.x - 1, gong.y)) ox = -6;
+  const cx = gcx + ox;
+  const cy = gcy + oy;
+  const R = 21;
+  const halfW = 31;
+  // The rack plinth under the whole set.
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = '#3e2210';
+  if (gong.across) ctx.fillRect(start[0] + 1, start[1] + S - 9, len - 2, 7);
+  else ctx.fillRect(start[0] + 4, start[1] + 1, S - 8, len - 2);
+  ctx.restore();
+  // Bonang: two rows of bronze kettles on a red-and-gold rack, along the rest of the run.
+  const restFrom = gong.across ? 2.3 * S : 2.3 * S;
+  if (len > restFrom + 4) {
+    const bx0 = start[0] + (gong.across ? restFrom : 3);
+    const by0 = start[1] + (gong.across ? 3 : restFrom);
+    const bw = gong.across ? len - restFrom - 2 : S - 6;
+    const bh = gong.across ? S - 6 : len - restFrom - 2;
+    ctx.fillStyle = '#7a2418';
+    ctx.strokeStyle = '#e8b64c';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(bx0, by0, bw, bh, 3);
+    ctx.fill();
+    ctx.stroke();
+    const cols = Math.max(1, Math.floor((gong.across ? bw : bh) / 9));
+    for (let r = 0; r < 2; r += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        const t = (i + 0.5) / cols;
+        const kx = gong.across ? bx0 + bw * t : bx0 + bw * (0.27 + r * 0.46);
+        const ky = gong.across ? by0 + bh * (0.27 + r * 0.46) : by0 + bh * t;
+        const kg = ctx.createRadialGradient(kx - 1.3, ky - 1.3, 0.4, kx, ky, 4.4);
+        kg.addColorStop(0, '#ffe7a6');
+        kg.addColorStop(0.5, '#c88a32');
+        kg.addColorStop(1, '#6a3d12');
+        ctx.fillStyle = kg;
+        ctx.beginPath();
+        ctx.arc(kx, ky, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff2c0';
+        ctx.beginPath();
+        ctx.arc(kx, ky, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  // The carved frame (gayor): two posts, a curved beam with curling ends, a cord holding the gong.
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 4;
+  ctx.strokeStyle = '#5a2a12';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, cy + R + 4);
+  ctx.lineTo(cx - halfW, cy - R - 6);
+  ctx.moveTo(cx + halfW, cy + R + 4);
+  ctx.lineTo(cx + halfW, cy - R - 6);
+  ctx.stroke();
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW - 6, cy - R - 4);
+  ctx.quadraticCurveTo(cx, cy - R - 16, cx + halfW + 6, cy - R - 4);
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = '#e8b64c';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW - 6, cy - R - 4);
+  ctx.quadraticCurveTo(cx, cy - R - 16, cx + halfW + 6, cy - R - 4);
+  ctx.stroke();
+  for (const sx of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(cx + sx * (halfW + 6), cy - R - 8, 4, sx < 0 ? 0 : Math.PI, sx < 0 ? Math.PI * 1.6 : Math.PI * 2.4, sx > 0);
+    ctx.stroke();
+    ctx.fillStyle = '#e8b64c';
+    ctx.fillRect(cx + sx * halfW - 4, cy + R + 2, 8, 4);
+  }
+  ctx.strokeStyle = '#d9c39a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 9, cy - R - 9);
+  ctx.lineTo(cx - 5, cy - R + 2);
+  ctx.moveTo(cx + 9, cy - R - 9);
+  ctx.lineTo(cx + 5, cy - R + 2);
+  ctx.stroke();
+  // The gong: a bronze disc with a rim, concentric bands and the raised boss in the middle.
+  const gg = ctx.createRadialGradient(cx - 6, cy - 7, 2, cx, cy, R);
+  gg.addColorStop(0, '#ffe7a0');
+  gg.addColorStop(0.45, '#d2963a');
+  gg.addColorStop(0.85, '#8a5418');
+  gg.addColorStop(1, '#4a2a0a');
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = 7;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = gg;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#fff1c4';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(80,40,8,0.6)';
+  ctx.lineWidth = 1.2;
+  for (const rr of [R * 0.72, R * 0.5]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const boss = ctx.createRadialGradient(cx - 2, cy - 2, 0.5, cx, cy, 7);
+  boss.addColorStop(0, '#fff6d0');
+  boss.addColorStop(0.6, '#e2a648');
+  boss.addColorStop(1, '#7a4510');
+  ctx.fillStyle = boss;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+  ctx.fill();
+  // The strike: a gold flash on the gong's face and a bright ring.
+  if (flash > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 2.2);
+    fg.addColorStop(0, `rgba(255,236,150,${0.95 * flash})`);
+    fg.addColorStop(0.45, `rgba(255,190,70,${0.55 * flash})`);
+    fg.addColorStop(1, 'rgba(255,170,40,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = `rgba(255,240,170,${flash})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R + 4 + (1 - flash) * 10, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  return { cx, cy };
+}
+
 /** The hinge points of a folding screen drawn across a tile. */
 function screenZigzag(px, cy) {
   return [[px + 3, cy + 5], [px + 10, cy - 6], [px + 18, cy + 6], [px + 25, cy - 5]];
@@ -360,9 +507,10 @@ export function drawGamelanPulse(ctx, world, time) {
   const plated = new Set();
   for (const gong of gongsOf(level)) {
     const ens = world.ensembles[gong.zone];
+    const hit0 = world.lastStrike[gong.zone];
+    const age0 = hit0 ? world.t - hit0.t : 99;
+    const { cx: gx, cy: gy } = drawGongSet(ctx, level, gong, age0 < 0.55 ? 1 - age0 / 0.55 : 0);
     if (!ens || !gong.room) continue;
-    const gx = (gong.x + 0.5) * S;
-    const gy = (gong.y + 0.5) * S;
     const [rx, ry, rw, rh] = gong.room.r;
     const hit = world.lastStrike[gong.zone];
     const age = hit ? world.t - hit.t : 99;
@@ -382,11 +530,6 @@ export function drawGamelanPulse(ctx, world, time) {
         ctx.arc(gx, gy, 10 + kk * maxR, 0, Math.PI * 2);
         ctx.stroke();
       }
-      const flash = ctx.createRadialGradient(gx, gy, 0, gx, gy, 34);
-      flash.addColorStop(0, `rgba(140,255,230,${0.7 * (1 - k)})`);
-      flash.addColorStop(1, 'rgba(85,224,198,0)');
-      ctx.fillStyle = flash;
-      ctx.fillRect(gx - 34, gy - 34, 68, 68);
       ctx.restore();
     }
     // The tempo plate beside the set: where the gamelan is and how fast it plays now.
@@ -406,7 +549,7 @@ export function drawGamelanPulse(ctx, world, time) {
     plated.add(gong.zone);
     if (align === 'center') lx = Math.max(90, Math.min(level.w * S - 90, lx));
     const tempo = TEMPOS[ens.tempo];
-    label(ctx, `\u266A ${tempo.name} ${ens.bpm} BPM`, lx, ly, 14, '#7ff0dc', align, '800');
+    label(ctx, `\u266A ${tempo.name} ${ens.bpm} BPM`, lx, ly, 14, '#7ff0dc', align, '800', { pri: PRI.actor });
   }
 }
 
@@ -482,8 +625,9 @@ export function drawLighting(ctx, world, darkCanvas, time) {
     const r = light.radius * S * flicker;
     const g = dctx.createRadialGradient(light.x * S, light.y * S, 0, light.x * S, light.y * S, r);
     g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(0.55, 'rgba(0,0,0,0.88)');
-    g.addColorStop(0.8, 'rgba(0,0,0,0.45)');
+    g.addColorStop(0.7, 'rgba(0,0,0,0.97)');
+    g.addColorStop(0.86, 'rgba(0,0,0,0.8)');
+    g.addColorStop(0.95, 'rgba(0,0,0,0.25)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     dctx.save();
     polyPath(dctx, poly);
@@ -498,14 +642,30 @@ export function drawLighting(ctx, world, darkCanvas, time) {
   for (const light of lights) {
     const r = light.radius * S;
     const g = ctx.createRadialGradient(light.x * S, light.y * S, 0, light.x * S, light.y * S, r);
-    const a = light.guard ? 0.16 : 0.24;
-    g.addColorStop(0, `rgba(255,170,70,${a})`);
+    const a = light.guard ? 0.18 : 0.34;
+    g.addColorStop(0, `rgba(255,180,80,${a})`);
+    g.addColorStop(0.75, `rgba(255,150,50,${a * 0.55})`);
     g.addColorStop(1, 'rgba(255,120,30,0)');
     ctx.save();
     polyPath(ctx, light.drawPoly);
     ctx.clip();
     ctx.fillStyle = g;
     ctx.fillRect(light.x * S - r, light.y * S - r, r * 2, r * 2);
+    ctx.restore();
+  }
+  ctx.restore();
+  // The gold edge where each lamp's light ends (cut by the same walls as the pool).
+  ctx.save();
+  ctx.lineWidth = 1.6;
+  for (const light of lights) {
+    if (light.guard) continue;
+    ctx.save();
+    polyPath(ctx, light.drawPoly);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,206,110,0.6)';
+    ctx.beginPath();
+    ctx.arc(light.x * S, light.y * S, light.radius * S * 0.9, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
   ctx.restore();
@@ -521,7 +681,8 @@ export function drawMapOverlay(ctx, world, time) {
       const code = tileAt(level, x, y);
       if (!isCover(code)) continue;
       // Cover is drawn again above the darkness, so every piece reads at a glance, lit or not.
-      if (code === T.SCREEN) {
+      if (code === T.GAMELAN) continue;
+      if (code === T.SCREEN && false) {
         ctx.strokeStyle = 'rgba(255,214,150,0.95)';
         ctx.lineWidth = 9;
         ctx.globalAlpha = 0.35;
@@ -538,7 +699,7 @@ export function drawMapOverlay(ctx, world, time) {
       if (code === T.SCREEN) continue;
       if (code === T.PILLAR || code === T.PLANTER) {
         ctx.beginPath();
-        ctx.arc(x * S + S / 2, y * S + S / 2, code === T.PILLAR ? 10.5 : 11, 0, Math.PI * 2);
+        ctx.arc(x * S + S / 2, y * S + S / 2, code === T.PILLAR ? PILLAR_R : 11, 0, Math.PI * 2);
         ctx.stroke();
       } else ctx.strokeRect(x * S + 2, y * S + 4, S - 4, S - 8);
     }
@@ -586,18 +747,11 @@ export function drawMapOverlay(ctx, world, time) {
   const lx = Math.min(level.w * S - 30, Math.max(30, ex));
   const ly = level.exit.ty === 0 ? ey + 30 : level.exit.ty === level.h - 1 ? ey - 26 : ey - 24;
   const lxx = level.exit.tx === level.w - 1 ? ex - 34 : level.exit.tx === 0 ? ex + 34 : lx;
-  label(ctx, 'EXIT', lxx, ly, 15, '#fff0bf', 'center');
+  label(ctx, 'EXIT', lxx, ly, 15, '#fff0bf', 'center', 'bold', { pri: PRI.must });
   for (const room of level.rooms) {
     const [rx, ry, rw] = room.r;
     const at = room.label ?? roomLabelSpot(level, room);
-    ctx.font = 'bold 13px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(0,0,0,0.7)';
-    const text = spaced(room.name);
-    ctx.fillText(text, at[0] * S + 1, at[1] * S + 1);
-    ctx.fillStyle = 'rgba(232,190,110,0.92)';
-    ctx.fillText(text, at[0] * S, at[1] * S);
+    label(ctx, spaced(room.name), at[0] * S, at[1] * S, 14, '#f0c878', 'center', 'bold', { pri: PRI.room, plate: true, family: 'Georgia, serif' });
   }
   ctx.restore();
 }
@@ -625,14 +779,27 @@ function spaced(text) {
 
 /** The stolen keris back on a small altar: a stepped stone dais, the glowing wavy blade and a gold glint. */
 export function drawKerisAltar(ctx, kx, ky, time) {
-  const pulse = 0.65 + Math.sin(time * 4) * 0.2;
-  const g = ctx.createRadialGradient(kx, ky, 0, kx, ky, 30);
-  g.addColorStop(0, `rgba(255,226,130,${pulse})`);
+  const pulse = 0.8 + Math.sin(time * 4) * 0.15;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(kx, ky, 0, kx, ky, 48);
+  g.addColorStop(0, `rgba(255,232,140,${pulse})`);
+  g.addColorStop(0.45, `rgba(255,196,80,${pulse * 0.45})`);
   g.addColorStop(1, 'rgba(255,190,70,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(kx, ky, 30, 0, Math.PI * 2);
+  ctx.arc(kx, ky, 48, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = `rgba(255,226,140,${0.35 * pulse})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + time * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(kx + Math.cos(a) * 16, ky + Math.sin(a) * 16);
+    ctx.lineTo(kx + Math.cos(a) * 36, ky + Math.sin(a) * 36);
+    ctx.stroke();
+  }
+  ctx.restore();
   ctx.fillStyle = '#4a3a2c';
   ctx.strokeStyle = '#e8b64c';
   ctx.lineWidth = 1.5;
@@ -674,10 +841,21 @@ export function drawKeris(ctx, x, y, scale) {
   ctx.restore();
 }
 
-/** Bold text with a dark outline, readable over any floor. */
-export function label(ctx, text, x, y, size, color, align = 'center', weight = 'bold') {
+/**
+ * Bold text with a dark outline, readable over any floor. During a map frame it is queued for the label layout
+ * (opts.pri, opts.plate for a dark backing plate, opts.family); elsewhere it draws at once.
+ */
+export function label(ctx, text, x, y, size, color, align = 'center', weight = 'bold', opts = {}) {
+  const item = { text, x, y, size, color, align, weight, pri: opts.pri ?? PRI.info, plate: opts.plate, family: opts.family };
+  if (labelsActive()) queueLabel(ctx, item);
+  else drawLabelText(ctx, item, x, y);
+}
+
+/** Draw one label's text at (x, y). */
+export function drawLabelText(ctx, item, x, y) {
+  const { text, size, color, align = 'center', weight = 'bold' } = item;
   ctx.save();
-  ctx.font = `${weight} ${size}px "Segoe UI", Tahoma, sans-serif`;
+  ctx.font = `${weight} ${size}px ${item.family ?? '"Segoe UI", Tahoma, sans-serif'}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';

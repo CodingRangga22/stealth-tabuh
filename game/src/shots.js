@@ -99,11 +99,11 @@ export function stageShot(name, seed = 1, opts = {}) {
   if (name === 'cover') {
     const index = opts.level ?? 0;
     const staged = directCover(index, opts);
-    return { screen: 'play', world: staged.world, hover: opts.hover ?? null, note: `cover frame ${staged.frame} score ${staged.score}` };
+    return { screen: 'play', world: staged.world, hover: opts.hover ?? null, view: opts.view ?? null, note: `cover frame ${staged.frame} score ${staged.score}` };
   }
   if (name === 'scene') {
     const world = playScene(opts);
-    return { screen: 'play', world, hover: opts.hover ? { x: opts.hover[0], y: opts.hover[1] } : null };
+    return { screen: 'play', world, hover: opts.hover ? { x: opts.hover[0], y: opts.hover[1] } : null, view: opts.view ?? null };
   }
   if (name === 'patrol') {
     const index = opts.level ?? 1;
@@ -112,7 +112,7 @@ export function stageShot(name, seed = 1, opts = {}) {
     const script = {};
     if (opts.pebbleAt) script[frame - 20] = { pebble: opts.pebbleAt };
     const world = replay(index, plan, frame, script);
-    return { screen: 'play', world, hover: opts.hover ?? null };
+    return { screen: 'play', world, hover: opts.hover ?? null, view: opts.view ?? null };
   }
   if (name === 'recover') {
     const index = opts.level ?? 2;
@@ -123,10 +123,10 @@ export function stageShot(name, seed = 1, opts = {}) {
       const scripted = opts.script?.[f];
       stepMission(world, scripted ?? planInput(plan, f));
     }
-    return { screen: 'play', world, hover: null };
+    return { screen: 'play', world, hover: null, view: opts.view ?? null };
   }
   if (name === 'select') {
-    const save = { levels: {}, muted: false };
+    const save = { levels: {}, muted: false, showcase: true };
     LEVELS.forEach((level, i) => {
       const plan = planLevel(LEVELS, i);
       if (!plan) return;

@@ -3,7 +3,7 @@ import { createMission, stepMission, starsFor, spotWindow, STEP } from './missio
 import { LEVELS } from './levels.js';
 import { zoneAt, tileAt } from './level-loader.js';
 import { T } from './cover.js';
-import { VIEW, buildMapLayer, drawLighting, drawMapOverlay, drawGamelanPulse } from './render-map.js';
+import { VIEW, buildMapLayer, drawLighting, drawMapOverlay, drawGamelanPulse, drawLabelText } from './render-map.js';
 import { drawRoutes, drawCones, drawRings, drawMarkers, drawGuards, drawPlayer, drawBubbles, drawSpotForecast } from './render-actors.js';
 import { drawTopBar, drawPanel, drawStrip } from './render-hud.js';
 import { drawTitle, drawSelect, drawHowTo, drawPause, drawResult } from './screens.js';
@@ -11,6 +11,7 @@ import { createInput, moveAxes, drain, mapTileAt } from './input.js';
 import { createAudio } from './audio.js';
 import { loadSave, recordResult, totalStars, writeSave } from './save.js';
 import { stageShot } from './shots.js';
+import { beginLabels, flushLabels, setLabelBounds } from './labels.js';
 import { findPath } from './pathfind.js';
 
 const canvas = document.getElementById('game');
@@ -214,14 +215,34 @@ function update(dt) {
 function drawPlay(time, hover) {
   const w = game.world;
   drawTopBar(ctx, w);
+  // A screenshot may frame part of the map (game.view, in tiles): it is zoomed to fill the space left of the panel.
+  const frame = game.view ? { x: 8, y: VIEW.MAP_Y, w: 1004, h: VIEW.MAP_H } : { x: VIEW.MAP_X, y: VIEW.MAP_Y, w: VIEW.MAP_W, h: VIEW.MAP_H };
   ctx.save();
-  ctx.translate(VIEW.MAP_X, VIEW.MAP_Y);
   ctx.beginPath();
-  ctx.rect(0, 0, VIEW.MAP_W, VIEW.MAP_H);
+  ctx.rect(frame.x, frame.y, frame.w, frame.h);
   ctx.clip();
+  if (game.view) {
+    const [x0, y0, x1, y1] = game.view;
+    const sc = Math.min(frame.w / ((x1 - x0) * VIEW.TILE), frame.h / ((y1 - y0) * VIEW.TILE));
+    // Centre on the asked rectangle, then slide so the frame never shows past the map's edge.
+    const lw = w.level.w;
+    const lh = w.level.h;
+    const sw = frame.w / (sc * VIEW.TILE);
+    const sh = frame.h / (sc * VIEW.TILE);
+    const left = Math.max(0, Math.min(lw - sw, (x0 + x1) / 2 - sw / 2));
+    const top = Math.max(0, Math.min(lh - sh, (y0 + y1) / 2 - sh / 2));
+    ctx.translate(frame.x, frame.y);
+    ctx.scale(sc, sc);
+    ctx.translate(-left * VIEW.TILE, -top * VIEW.TILE);
+    setLabelBounds(left * VIEW.TILE, top * VIEW.TILE, (left + sw) * VIEW.TILE, (top + sh) * VIEW.TILE);
+  } else {
+    ctx.translate(VIEW.MAP_X, VIEW.MAP_Y);
+    setLabelBounds(0, 0, VIEW.MAP_W, VIEW.MAP_H);
+  }
   ctx.drawImage(game.mapLayer, 0, 0);
   drawLighting(ctx, w, game.darkCanvas, time);
   drawGamelanPulse(ctx, w, time);
+  beginLabels();
   drawRoutes(ctx, w);
   drawCones(ctx, w);
   drawMapOverlay(ctx, w, time);
@@ -248,10 +269,11 @@ function drawPlay(time, hover) {
     spotInfo = { name: 'HERE', forecast: game.spot.forecast };
   }
   drawBubbles(ctx, w);
+  game.labelReport = flushLabels(ctx, drawLabelText);
   ctx.restore();
   ctx.strokeStyle = '#c9963f';
   ctx.lineWidth = 2;
-  ctx.strokeRect(VIEW.MAP_X - 1, VIEW.MAP_Y - 1, VIEW.MAP_W + 2, VIEW.MAP_H + 2);
+  ctx.strokeRect(frame.x - 1, frame.y - 1, frame.w + 2, frame.h + 2);
   drawPanel(ctx, w, spotInfo);
   drawStrip(ctx);
   drawCornerButtons();
@@ -301,10 +323,12 @@ if (params.has('shot')) {
   if (staged.save) Object.assign(save, staged.save);
   game.screen = staged.screen;
   game.shotHover = staged.hover ?? null;
+  game.view = staged.view ?? null;
   game.time = staged.time ?? 0;
   game.focus = staged.screen === 'select' ? -2 : 0;
   render();
   window.__shotNote = staged.note ?? '';
+  window.__labelReport = game.labelReport ?? null;
   window.__shotReady = true;
 } else {
   let last = performance.now();

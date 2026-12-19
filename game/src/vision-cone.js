@@ -100,7 +100,19 @@ export function canSee(level, eye, px, py, extraRange = 0, extraAngle = 0) {
 export function conePolygon(level, eye) {
   const cone = coneRays(level, eye);
   const points = [{ x: eye.x, y: eye.y }];
-  cone.dist.forEach((d, i) => {
+  // The drawn edge is smoothed where walls or cover cut it (a short moving average), so no crown of teeth shows.
+  const n = cone.dist.length;
+  const smooth = cone.dist.map((d, i) => {
+    if (d >= eye.range - 1e-3) return d;
+    let sum = 0;
+    let count = 0;
+    for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j += 1) {
+      sum += Math.min(cone.dist[j], eye.range);
+      count += 1;
+    }
+    return Math.min(eye.range, (sum / count + d) / 2);
+  });
+  smooth.forEach((d, i) => {
     const a = eye.dir - eye.fov / 2 + (eye.fov * i) / cone.rays;
     points.push({ x: eye.x + Math.cos(a) * d, y: eye.y + Math.sin(a) * d, cut: d < eye.range - 1e-3 });
   });

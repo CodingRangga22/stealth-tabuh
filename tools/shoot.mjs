@@ -83,6 +83,13 @@ async function capture(page, url, width, height, format, quality, maxBytes) {
     if (Date.now() - started > 60000) throw new Error(`timed out: ${url}`);
     await new Promise((r2) => setTimeout(r2, 100));
   }
+  // Label hygiene: the game lays out map labels so none overlaps another; a shot that still has an overlap fails.
+  const lr = await page.send('Runtime.evaluate', { expression: 'JSON.stringify(window.__labelReport)', returnByValue: true });
+  const report = lr.result.value ? JSON.parse(lr.result.value) : null;
+  if (report) {
+    console.log(`  labels: ${report.shown} shown, ${report.dropped} dropped, ${report.overlaps} overlapping`);
+    if (report.overlaps > 0) throw new Error(`label overlap in ${url}`);
+  }
   let q = quality;
   for (;;) {
     const shot = await page.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: q } : {}), clip: { x: 0, y: 0, width, height, scale: 1 } });

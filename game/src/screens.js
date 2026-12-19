@@ -168,10 +168,10 @@ export function drawSelect(ctx, time, focus, save) {
   backdrop(ctx, time);
   text(ctx, 'CHOOSE A NIGHT', 640, 50, 34, '#ffd27a', 'bold', 'center', 'Georgia, serif');
   const total = LEVELS.length * 3;
-  text(ctx, `stars: UNSEEN  ·  NO ALARM  ·  PAR TIME      ${totalStars(save)} of ${total} stars`, 640, 86, 15, '#f0d9a8', '600');
+  text(ctx, `stars: UNSEEN  ·  NO ALARM  ·  PAR TIME      ${totalStars(save)} of ${total} stars${save.showcase ? " (autopilot save)" : ""}`, 640, 86, 15, '#f0d9a8', '600');
   const hits = [];
   const cardW = 404;
-  const cardH = 108;
+  const cardH = 116;
   const gap = 16;
   const left = (VIEW.W - (WINGS.length * cardW + (WINGS.length - 1) * gap)) / 2;
   WINGS.forEach((wing, wi) => {
@@ -180,7 +180,7 @@ export function drawSelect(ctx, time, focus, save) {
     text(ctx, `WING ${wi + 1} - ${wing.name}`, wx + cardW / 2, 116, 16, '#ffd98a');
     text(ctx, wing.note, wx + cardW / 2, 134, 13, '#bfa57a', 'italic 600');
     levels.forEach(({ l, i }, row) => {
-      const y = 148 + row * (cardH + 12);
+      const y = 144 + row * (cardH + 8);
       carvedPanel(ctx, wx, y, cardW, cardH);
       if (focus === i) {
         ctx.strokeStyle = PALETTE.teal;
@@ -188,39 +188,39 @@ export function drawSelect(ctx, time, focus, save) {
         ctx.strokeRect(wx - 3, y - 3, cardW + 6, cardH + 6);
       }
       const thumb = thumbnail(i);
-      const tw = 112;
+      const tw = 150;
       const th = (thumb.height / thumb.width) * tw;
       ctx.drawImage(thumb, wx + 12, y + (cardH - th) / 2, tw, th);
-      const tx = wx + tw + 24;
+      const tx = wx + tw + 22;
       const best = save.levels[l.id];
-      text(ctx, `${l.id}  ${l.name}`, tx, y + 20, 16, '#fff1cf', 'bold', 'left');
+      text(ctx, `${l.id}  ${l.name}`, tx, y + 22, 16, '#fff1cf', 'bold', 'left');
       // The guards as their figures, one per kind, then the tempos this night plays.
-      text(ctx, `${l.guards.length} guards`, tx, y + 44, 13, '#d9c8a6', '600', 'left');
+      text(ctx, `${l.guards.length} guards`, tx, y + 48, 13, '#d9c8a6', '600', 'left');
       const kinds = [...new Set(l.guards.map((gd) => gd.kind))];
-      kinds.forEach((k, n) => drawGuardFigure(ctx, k, tx + 76 + n * 24, y + 44, -Math.PI / 2, 0, false, 0.62));
+      kinds.forEach((k, n) => drawGuardFigure(ctx, k, tx + 76 + n * 24, y + 48, -Math.PI / 2, 0, false, 0.45));
       const tempos = [l.tempo, ...(l.zones ?? []).map((z) => z.tempo)];
       const drums = l.guards.some((gd) => gd.kind === 'drummer');
       // Third line: the tempos (teal) then par and pebbles, and the best time only where it still fits the card.
       const tempoText = `${tempos.join(' + ')}${drums ? ', drummed' : ''}`;
-      text(ctx, tempoText, tx, y + 66, 13, PALETTE.teal, '600', 'left');
+      text(ctx, tempoText, tx, y + 72, 13, PALETTE.teal, '600', 'left');
       ctx.font = '600 13px "Segoe UI", Tahoma, sans-serif';
       let rest = ` · par ${l.par}s · ${l.pebbles} pebbles`;
       const room = wx + cardW - 12 - tx - ctx.measureText(tempoText).width;
       if (best && ctx.measureText(`${rest} · best ${best.time.toFixed(1)}s`).width <= room) rest += ` · best ${best.time.toFixed(1)}s`;
       else if (ctx.measureText(rest).width > room) rest = ` · par ${l.par}s`;
-      text(ctx, rest, tx + ctx.measureText(tempoText).width, y + 66, 13, '#bfa57a', '600', 'left');
+      text(ctx, rest, tx + ctx.measureText(tempoText).width, y + 72, 13, '#bfa57a', '600', 'left');
       ['UNSEEN', 'NO ALARM', 'PAR'].forEach((n, k) => {
         const got = best?.stars?.[k];
-        const sx = tx + [0, 84, 190][k];
+        const sx = tx + [0, 78, 168][k];
         ctx.fillStyle = got ? '#ffd27a' : 'rgba(255,255,255,0.15)';
-        star(ctx, sx + 7, y + 88, 7);
-        text(ctx, n, sx + 18, y + 88, 13, got ? '#ffd98a' : '#8a7a62', 'bold', 'left');
+        star(ctx, sx + 7, y + 98, 7);
+        text(ctx, n, sx + 18, y + 98, 13, got ? '#ffd98a' : '#8a7a62', 'bold', 'left');
       });
       hits.push({ x: wx, y, w: cardW, h: cardH, action: `level:${i}` });
     });
   });
-  carvedPanel(ctx, 250, 636, 780, 44);
-  text(ctx, contentLine(), 640, 658, 15, '#f0d9a8', 'bold');
+  carvedPanel(ctx, 250, 648, 780, 40);
+  text(ctx, contentLine(), 640, 668, 15, '#f0d9a8', 'bold');
   hits.push(button(ctx, 540, 704, 200, 46, 'BACK', focus === -1, 'title'));
   return hits;
 }

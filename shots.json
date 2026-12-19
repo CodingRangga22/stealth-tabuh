@@ -1,6 +1,18 @@
 [
-  {"name":"1-cover-near-miss.jpg","query":"?shot=cover&seed=1&opts={\"level\":11,\"margin\":0.05,\"angleMargin\":0.015,\"earMargin\":-1,\"frame\":583}"},
-  {"name":"2-drummer-patrols-and-pebble.jpg","query":"?shot=scene&seed=1&opts={\"level\":4,\"goal\":[12,13],\"frame\":722,\"hover\":[16,10],\"script\":[[712,{\"pebble\":[17,4]}]]}"},
-  {"name":"3-search-and-recover.jpg","query":"?shot=scene&seed=1&opts={\"level\":2,\"goal\":[24,5],\"frame\":880,\"script\":[[596,{\"goto\":[23,3],\"run\":true}],[626,{\"goto\":[27,6]}],[740,{\"interact\":true}]]}"},
-  {"name":"4-level-select.jpg","query":"?shot=select&seed=1"}
+  {
+    "name": "1-cover-near-miss.jpg",
+    "query": "?shot=cover&seed=1&opts={\"level\":11,\"margin\":0.05,\"angleMargin\":0.015,\"earMargin\":-1,\"frame\":583,\"view\":[2,0,34,21.4]}"
+  },
+  {
+    "name": "2-drummer-patrols-and-pebble.jpg",
+    "query": "?shot=scene&seed=1&opts={\"level\":4,\"goal\":[12,13],\"frame\":838,\"view\":[7,1,27,17],\"script\":[[700,{\"pebble\":[20,14]}],[740,{\"goto\":[9,6]}]]}"
+  },
+  {
+    "name": "3-search-and-recover.jpg",
+    "query": "?shot=scene&seed=1&opts={\"level\":2,\"goal\":[24,5],\"frame\":880,\"view\":[13,0,34,15],\"script\":[[596,{\"goto\":[23,3],\"run\":true}],[626,{\"goto\":[27,6]}],[740,{\"interact\":true}]]}"
+  },
+  {
+    "name": "4-level-select.jpg",
+    "query": "?shot=select&seed=1"
+  }
 ]

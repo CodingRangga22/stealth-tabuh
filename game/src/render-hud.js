@@ -8,10 +8,9 @@ import { ALERT, ALERT_WORDS, guardStatusLine } from './guard-alertness.js';
 import { ALERT_COLORS, drawGuardFigure } from './render-actors.js';
 import { NOISE } from './noise.js';
 import { contentLine } from './levels.js';
-import { nearbyInteraction } from './tools.js';
 
 export const RULE = 'Move on the gong: every strike of the night gamelan hides your footsteps - between beats, every guard hears you.';
-export const PANEL = { x: 968, y: 78, w: 304, h: 670 };
+export const PANEL = { x: 1020, y: 78, w: 254, h: 672 };
 
 function font(size, weight = 'bold', family = '"Segoe UI", Tahoma, sans-serif') {
   return `${weight} ${size}px ${family}`;
@@ -172,84 +171,81 @@ function meterBar(ctx, x, y, w, h, value, color) {
 }
 
 /** Right panel: objective, the loudest alert, every guard's state and meter, you (light, noise, safe window), tools. */
+/** Fit a line into maxW by shrinking it a little, then cutting it with an ellipsis. */
+function fitText(ctx, str, x, y, size, color, weight, align, maxW) {
+  let s = size;
+  ctx.font = font(s, weight);
+  while (ctx.measureText(str).width > maxW && s > size - 2) {
+    s -= 1;
+    ctx.font = font(s, weight);
+  }
+  let out = str;
+  while (ctx.measureText(out).width > maxW && out.length > 4) out = `${out.slice(0, -2)}\u2026`;
+  text(ctx, out, x, y, s, color, weight, align);
+}
+
+/** The right panel, kept to what matters at a glance: the state word, each guard's meter, YOU, the goal, a short legend. */
 export function drawPanel(ctx, world, spotInfo) {
   const { x, w } = PANEL;
-  let y = PANEL.y + 4;
+  let y = PANEL.y;
   const p = world.player;
-  carvedPanel(ctx, x, y, w, 66, 'OBJECTIVE');
-  text(ctx, `${p.hasKeris ? '\u2714' : '\u25C6'}  Take the keris`, x + 16, y + 24, 14, p.hasKeris ? PALETTE.teal : '#f4e7cc');
-  drawKeris(ctx, x + w - 26, y + 26, 0.9);
-  text(ctx, `\u25C6  Reach the lit EXIT unseen`, x + 16, y + 46, 14, p.hasKeris ? '#ffe39a' : '#f4e7cc');
-  y += 76;
-
   const top = world.guards.reduce((m, g) => Math.max(m, g.alert), 0);
-  carvedPanel(ctx, x, y, w, 46);
-  text(ctx, ALERT_WORDS[top], x + w / 2, y + 24, 24, ALERT_COLORS[top], 'bold', 'center', 'Georgia, serif');
-  y += 56;
+  carvedPanel(ctx, x, y, w, 52);
+  text(ctx, ALERT_WORDS[top], x + w / 2, y + 27, 28, ALERT_COLORS[top], 'bold', 'center', 'Georgia, serif');
+  y += 60;
 
   const rows = world.guards.length;
-  const rowH = rows > 3 ? 40 : 46;
-  carvedPanel(ctx, x, y, w, 18 + rows * rowH, 'GUARDS');
+  const rowH = rows > 4 ? 50 : 56;
+  carvedPanel(ctx, x, y, w, 20 + rows * rowH, 'GUARDS');
   world.guards.forEach((g, i) => {
-    const ry = y + 16 + i * rowH;
-    const kind = kindOf(g);
+    const ry = y + 22 + i * rowH;
     const color = ALERT_COLORS[g.alert];
-    drawGuardFigure(ctx, g.kind, x + 20, ry + 12, -Math.PI / 2, 0, false, 0.7);
-    text(ctx, g.name, x + 32, ry + 10, 14, '#fff1cf');
-    ctx.font = font(14);
-    const nw = ctx.measureText(g.name).width;
-    text(ctx, kind.label.toLowerCase(), x + 38 + nw, ry + 10, 13, '#c9a873', '600');
-    text(ctx, `${ALERT_WORDS[g.alert]} ${Math.round(g.meter)}%`, x + w - 14, ry + 10, 13, color, 'bold', 'right');
-    meterBar(ctx, x + 16, ry + 23, 62, 9, g.meter, color);
-    text(ctx, guardStatusLine(g), x + 86, ry + 28, 13, g.alert === ALERT.CALM ? '#d9c8a6' : color, '600');
+    drawGuardFigure(ctx, g.kind, x + 20, ry + 14, 0, 0, false, 0.5);
+    text(ctx, g.name, x + 38, ry + 6, 16, '#fff1cf');
+    text(ctx, `${ALERT_WORDS[g.alert].replace(' ?', '').replace(' !', '')} ${Math.round(g.meter)}%`, x + w - 12, ry + 6, 15, color, 'bold', 'right');
+    meterBar(ctx, x + 38, ry + 17, w - 50, 9, g.meter, color);
+    fitText(ctx, guardStatusLine(g), x + 38, ry + 36, 14, g.alert === ALERT.CALM ? '#d9c8a6' : color, '600', 'left', w - 50);
   });
   y += 28 + rows * rowH;
 
-  carvedPanel(ctx, x, y, w, 100, 'YOU');
+  carvedPanel(ctx, x, y, w, 96, 'YOU');
   const lit = world.playerLit;
-  const vis = p.hidden ? 'HIDDEN IN A SCREEN' : lit ? 'LIT - SEEN FASTER' : 'IN SHADOW - HIDDEN';
-  text(ctx, vis, x + 16, y + 22, 15, lit && !p.hidden ? PALETTE.amber : PALETTE.teal);
+  const vis = p.hidden ? 'IN A SCREEN - HIDDEN' : lit ? 'LIT - SEEN FASTER' : 'IN SHADOW - HIDDEN';
+  fitText(ctx, vis, x + 14, y + 24, 18, lit && !p.hidden ? PALETTE.amber : PALETTE.teal, 'bold', 'left', w - 28);
   const ens = world.ensembles[zoneAt(world.level, p.x, p.y)];
   const silentNow = strikeWindowAt(ens, world.t) !== null;
-  const noise = !p.moving ? 'still - no sound' : silentNow ? 'steps SILENT (on the beat)' : p.running ? `RUN - heard ${NOISE.run.radius} tiles` : `WALK - heard ${NOISE.walk.radius} tiles`;
-  text(ctx, `Steps: ${noise}`, x + 16, y + 44, 13, p.moving && !silentNow ? '#ff8a6a' : '#e9dcc0', '600');
+  const noise = !p.moving ? 'still - no sound' : silentNow ? 'steps SILENT on the gong' : p.running ? `RUN - heard ${NOISE.run.radius} tiles` : `WALK - heard ${NOISE.walk.radius} tiles`;
+  fitText(ctx, noise, x + 14, y + 48, 15, p.moving && !silentNow ? '#ff8a6a' : '#e9dcc0', 'bold', 'left', w - 28);
   const hunter = p.hidden ? world.guards.find((g) => g.alert !== ALERT.CALM) : null;
   if (hunter) {
     const tiles = Math.hypot(hunter.x - p.hidden.tx - 0.5, hunter.y - p.hidden.ty - 0.5);
-    text(ctx, `${hunter.name} searches ${tiles.toFixed(0)} tiles off - stay still`, x + 16, y + 66, 13, PALETTE.amber, 'bold');
+    fitText(ctx, `${hunter.name} ${tiles.toFixed(0)} tiles off - stay still`, x + 14, y + 72, 15, PALETTE.amber, 'bold', 'left', w - 28);
   } else if (spotInfo) {
     const f = spotInfo.forecast;
     const secs = f.seconds === null ? '' : f.seconds === Infinity ? '8s+' : `${f.seconds.toFixed(1)}s`;
-    const line = f.seconds === null ? `${spotInfo.name}: in ${f.by}'s cone - keep dark` : f.watched ? `${spotInfo.name}: watched - clear in ${secs}` : `${spotInfo.name}: clear - safe for ${secs}`;
-    text(ctx, line, x + 16, y + 66, 13, spotInfo.forecast.watched ? PALETTE.amber : PALETTE.teal, 'bold');
+    const line = f.seconds === null ? `${spotInfo.name}: in ${f.by}'s cone` : f.watched ? `${spotInfo.name}: clear in ${secs}` : `${spotInfo.name}: safe for ${secs}`;
+    fitText(ctx, line, x + 14, y + 72, 15, f.watched ? PALETTE.amber : PALETTE.teal, 'bold', 'left', w - 28);
   }
-  text(ctx, `seen ${world.stats.seenFrames > 0 ? 'YES' : 'never'} · near misses ${world.stats.nearMisses}`, x + 16, y + 86, 13, '#bfa57a', '600');
-  y += 110;
+  y += 104;
 
-  const option = nearbyInteraction(world);
-  carvedPanel(ctx, x, y, w, 70, 'TOOLS');
-  text(ctx, `Q PEBBLE x${world.pebblesLeft}`, x + 16, y + 22, 13, '#f4e7cc');
-  text(ctx, 'SPACE WAIT GONG', x + 150, y + 22, 13, '#f4e7cc');
-  text(ctx, 'E SNUFF PELITA', x + 16, y + 42, 13, '#f4e7cc');
-  text(ctx, 'E HIDE', x + 150, y + 42, 13, '#f4e7cc');
-  text(ctx, option ? option.label : 'screens and pillars hide you', x + 16, y + 60, 13, option ? PALETTE.goldBright : '#bfa57a', '600');
-  y += 80;
+  carvedPanel(ctx, x, y, w, 42, 'GOAL');
+  drawKeris(ctx, x + 26, y + 24, 0.8);
+  fitText(ctx, `${p.hasKeris ? '\u2714 keris taken - ' : 'keris, then '}lit EXIT unseen`, x + 46, y + 24, 15, p.hasKeris ? '#ffe39a' : '#f4e7cc', 'bold', 'left', w - 58);
+  y += 50;
 
   const left = PANEL.y + PANEL.h - y;
-  if (left > 70) {
-    const h = Math.min(left - 2, 136);
-    carvedPanel(ctx, x, y, w, h, 'LEGEND');
+  if (left > 60) {
+    carvedPanel(ctx, x, y, w, left, 'LEGEND');
     const items = [
-      ['pillar - press your back to it (E)', '#efe6d2', (ix, iy) => icon(ctx, T.PILLAR, ix, iy)],
-      ['batik screen - step inside (E)', '#ffd9a0', (ix, iy) => icon(ctx, T.SCREEN, ix, iy)],
-      ['warm pool = LIT  ·  dark = SHADOW', '#ffcf7a', (ix, iy) => swatch(ctx, ix, iy, 'rgba(255,190,90,0.85)')],
-      ['gold wedge = a guard sees there', '#ffd98a', (ix, iy) => wedge(ctx, ix, iy)],
-      ['teal ring = step hidden by a strike', PALETTE.teal, (ix, iy) => ring(ctx, ix, iy, PALETTE.teal)],
-      ['red ring = a step guards hear', '#ff8a6a', (ix, iy) => ring(ctx, ix, iy, '#ff6a4a')],
+      ['pillar, screen = hide (E)', '#efe6d2', (ix, iy) => { icon(ctx, T.PILLAR, ix - 8, iy); icon(ctx, T.SCREEN, ix + 8, iy); }],
+      ['warm pool = LIT', '#ffcf7a', (ix, iy) => swatch(ctx, ix, iy, 'rgba(255,190,90,0.85)')],
+      ['gold wedge = guard sees', '#ffd98a', (ix, iy) => wedge(ctx, ix, iy)],
+      ['teal ring = step hidden', PALETTE.teal, (ix, iy) => ring(ctx, ix, iy, PALETTE.teal)],
+      ['red ring = step heard', '#ff8a6a', (ix, iy) => ring(ctx, ix, iy, '#ff6a4a')],
     ];
-    items.slice(0, Math.floor((h - 16) / 19)).forEach(([s, c, draw], i) => {
-      draw(x + 24, y + 22 + i * 19);
-      text(ctx, s, x + 40, y + 22 + i * 19, 13, c, '600');
+    items.slice(0, Math.floor((left - 14) / 24)).forEach(([s, c, draw], i) => {
+      draw(x + 26, y + 24 + i * 24);
+      text(ctx, s, x + 48, y + 24 + i * 24, 15, c, '600');
     });
   }
 }
